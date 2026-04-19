@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1066911647127",
+    "project_id": "ethbat-authenticator-app",
+    "storage_bucket": "ethbat-authenticator-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1066911647127:android:57e5f29f979e9ce452b0d2",
+        "android_client_info": {
+          "package_name": "com.ethbat.authenticator"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD5ZZCsWe0bp7srOoZ0yl5lohxPeSEKaIk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

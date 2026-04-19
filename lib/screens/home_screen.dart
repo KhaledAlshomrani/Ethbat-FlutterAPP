@@ -1,0 +1,531 @@
+import "dart:async";
+
+import "package:flutter/material.dart";
+import "package:provider/provider.dart";
+
+import "../core/app_controller.dart";
+import "../core/formatters.dart";
+import "../core/strings.dart";
+import "../models/app_models.dart";
+import "../services/auth_service.dart";
+import "../services/backend_api.dart";
+import "../services/biometric_service.dart";
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({
+    super.key,
+    required this.deviceId,
+    required this.onOpenLinking,
+  });
+
+  final String deviceId;
+  final VoidCallback onOpenLinking;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  List<ChallengeActivity> _recent = const [];
+  List<ChallengeActivity> _history = const [];
+  bool _loading = true;
+  bool _loadingMore = false;
+  bool _hasMore = false;
+  int? _cursor;
+  String? _cursorId;
+  String? _error;
+  String? _lastPromptedChallengeId;
+  Timer? _poller;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh(resetHistory: true);
+    _poller = Timer.periodic(
+      const Duration(seconds: 8),
+      (_) => _refresh(resetHistory: false),
+    );
+  }
+
+  @override
+  void dispose() {
+    _poller?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refresh({required bool resetHistory}) async {
+    try {
+      if (resetHistory && mounted) {
+        setState(() {
+          _loading = true;
+          _error = null;
+        });
+      }
+
+      final auth = context.read<AuthService>();
+      final api = context.read<BackendApi>();
+      final token = await auth.idToken();
+      final recent = await api.fetchRecentChallenges(token, limit: 3);
+
+      ChallengePage? firstPage;
+      if (resetHistory) {
+        firstPage = await api.fetchChallengeHistory(token, limit: 12);
+      }
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _recent = recent;
+        if (firstPage != null) {
+          _history = firstPage.items;
+          _hasMore = firstPage.hasMore;
+          _cursor = firstPage.nextCursor;
+          _cursorId = firstPage.nextCursorId;
+        }
+        _loading = false;
+      });
+
+      await _presentPendingIfNeeded(recent);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _loading = false;
+        _error = error.toString();
+      });
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore) {
+      return;
+    }
+
+    setState(() {
+      _loadingMore = true;
+    });
+
+    try {
+      final auth = context.read<AuthService>();
+      final api = context.read<BackendApi>();
+      final token = await auth.idToken();
+      final page = await api.fetchChallengeHistory(
+        token,
+        limit: 12,
+        cursor: _cursor,
+        cursorId: _cursorId,
+      );
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _history = [..._history, ...page.items];
+        _hasMore = page.hasMore;
+        _cursor = page.nextCursor;
+        _cursorId = page.nextCursorId;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loadingMore = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _presentPendingIfNeeded(List<ChallengeActivity> recent) async {
+    final pending = recent.cast<ChallengeActivity?>().firstWhere(
+          (item) => item?.isPending == true,
+          orElse: () => null,
+        );
+
+    if (pending == null || pending.challengeId == _lastPromptedChallengeId) {
+      return;
+    }
+
+    _lastPromptedChallengeId = pending.challengeId;
+
+    final result = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Theme.of(context).cardColor,
+      builder: (_) => ChallengeDecisionSheet(
+        challenge: pending,
+        deviceId: widget.deviceId,
+      ),
+    );
+
+    if (result == true && mounted) {
+      await _refresh(resetHistory: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.watch<AppController>().strings;
+    final theme = Theme.of(context);
+    final pending = _recent.cast<ChallengeActivity?>().firstWhere(
+          (item) => item?.isPending == true,
+          orElse: () => null,
+        );
+
+    return Scaffold(
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: () => _refresh(resetHistory: true),
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              Text(strings.home, style: theme.textTheme.headlineMedium),
+              const SizedBox(height: 16),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        strings.challengeWaiting,
+                        style: theme.textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        pending == null
+                            ? strings.noPendingChallenge
+                            : strings.challengeFrom(
+                                pending.integratorName ??
+                                    pending.integratorId ??
+                                    "Unknown integrator",
+                              ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          Chip(
+                            label: Text(
+                              pending == null
+                                  ? strings.statusExpired
+                                  : _statusLabel(strings, pending.status),
+                            ),
+                          ),
+                          if (pending?.originCountry != null)
+                            Chip(
+                              label: Text(
+                                strings.originCountry(pending!.originCountry!),
+                              ),
+                            ),
+                          if ((pending?.riskLevel ?? 0) > 0)
+                            Chip(
+                              label: Text(
+                                strings.riskLevel(pending!.riskLevel!),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: pending == null
+                                  ? null
+                                  : () async {
+                                      final result =
+                                          await showModalBottomSheet<bool>(
+                                        context: context,
+                                        isScrollControlled: true,
+                                        useSafeArea: true,
+                                        backgroundColor: theme.cardColor,
+                                        builder: (_) => ChallengeDecisionSheet(
+                                          challenge: pending,
+                                          deviceId: widget.deviceId,
+                                        ),
+                                      );
+                                      if (result == true && mounted) {
+                                        await _refresh(resetHistory: true);
+                                      }
+                                    },
+                              icon: const Icon(Icons.verified_user_rounded),
+                              label: Text(strings.pick("Review request", "راجع الطلب")),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: widget.onOpenLinking,
+                              icon: const Icon(Icons.qr_code_scanner_rounded),
+                              label: Text(strings.linkWebsite),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(strings.recentActivity, style: theme.textTheme.titleLarge),
+              const SizedBox(height: 12),
+              if (_loading)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(40),
+                    child: CircularProgressIndicator(),
+                  ),
+                )
+              else if (_error != null)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Text(_error!),
+                  ),
+                )
+              else if (_history.isEmpty)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Text(strings.noActivity),
+                  ),
+                )
+              else
+                ..._history.map(
+                  (item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _ActivityCard(item: item),
+                  ),
+                ),
+              if (_hasMore)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: OutlinedButton(
+                    onPressed: _loadingMore ? null : _loadMore,
+                    child: Text(_loadingMore ? "..." : strings.pick("Load more", "عرض المزيد")),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _statusLabel(Strings strings, String status) {
+    switch (status) {
+      case "approved":
+        return strings.statusApproved;
+      case "denied":
+        return strings.statusDenied;
+      case "pending":
+        return strings.statusPending;
+      case "expired":
+        return strings.statusExpired;
+      default:
+        return status;
+    }
+  }
+}
+
+class _ActivityCard extends StatelessWidget {
+  const _ActivityCard({required this.item});
+
+  final ChallengeActivity item;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.watch<AppController>().strings;
+    final theme = Theme.of(context);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    item.integratorName ?? item.integratorId ?? "Unknown integrator",
+                    style: theme.textTheme.titleLarge?.copyWith(fontSize: 17),
+                  ),
+                ),
+                Chip(label: Text(_statusLabel(strings, item.status))),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(formatTimestamp(item.createdAt)),
+            if (item.originCountry != null) ...[
+              const SizedBox(height: 4),
+              Text(strings.originCountry(item.originCountry!)),
+            ],
+            if ((item.riskLevel ?? 0) > 1 || (item.riskReason ?? "none") != "none") ...[
+              const SizedBox(height: 8),
+              Text(
+                "${strings.riskLevel(item.riskLevel ?? 0)} • ${item.riskReason}",
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _statusLabel(Strings strings, String status) {
+    switch (status) {
+      case "approved":
+        return strings.statusApproved;
+      case "denied":
+        return strings.statusDenied;
+      case "pending":
+        return strings.statusPending;
+      case "expired":
+        return strings.statusExpired;
+      default:
+        return status;
+    }
+  }
+}
+
+class ChallengeDecisionSheet extends StatefulWidget {
+  const ChallengeDecisionSheet({
+    super.key,
+    required this.challenge,
+    required this.deviceId,
+  });
+
+  final ChallengeActivity challenge;
+  final String deviceId;
+
+  @override
+  State<ChallengeDecisionSheet> createState() => _ChallengeDecisionSheetState();
+}
+
+class _ChallengeDecisionSheetState extends State<ChallengeDecisionSheet> {
+  bool _submitting = false;
+  String? _error;
+
+  Future<void> _submit(String decision) async {
+    final strings = context.read<AppController>().strings;
+    final biometricService = context.read<BiometricService>();
+    final authService = context.read<AuthService>();
+    final backendApi = context.read<BackendApi>();
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+
+    try {
+      final biometricOk = await biometricService.authenticate(
+        strings.biometricReason,
+      );
+      if (!biometricOk) {
+        throw Exception(strings.pick(
+          "Biometric verification did not complete.",
+          "لم يكتمل التحقق البيومتري.",
+        ));
+      }
+
+      final token = await authService.idToken();
+      await backendApi.submitDecision(
+            token: token,
+            challengeId: widget.challenge.challengeId,
+            deviceId: widget.deviceId,
+            decision: decision,
+          );
+
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error.toString();
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.watch<AppController>().strings;
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            strings.challengeFrom(
+              widget.challenge.integratorName ??
+                  widget.challenge.integratorId ??
+                  "Unknown integrator",
+            ),
+            style: theme.textTheme.headlineMedium?.copyWith(fontSize: 26),
+          ),
+          const SizedBox(height: 12),
+          if (widget.challenge.originCountry != null)
+            Text(strings.originCountry(widget.challenge.originCountry!)),
+          if (widget.challenge.riskLevel != null) ...[
+            const SizedBox(height: 6),
+            Text(strings.riskLevel(widget.challenge.riskLevel!)),
+          ],
+          if ((widget.challenge.riskReason ?? "").isNotEmpty &&
+              widget.challenge.riskReason != "none") ...[
+            const SizedBox(height: 6),
+            Text(widget.challenge.riskReason!),
+          ],
+          const SizedBox(height: 18),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(_error!),
+            ),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _submitting ? null : () => _submit("deny"),
+                  child: Text(strings.deny),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _submitting ? null : () => _submit("approve"),
+                  child: Text(_submitting ? "..." : strings.approve),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
+      ),
+    );
+  }
+}

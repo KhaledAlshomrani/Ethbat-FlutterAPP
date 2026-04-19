@@ -1,0 +1,22 @@
+import "package:shared_preferences/shared_preferences.dart";
+import "package:uuid/uuid.dart";
+
+class LocalStore {
+  LocalStore(this._prefs);
+
+  final SharedPreferences _prefs;
+  final Uuid _uuid = const Uuid();
+
+  Future<String> getOrCreateDeviceId(String uid) async {
+    final key = "device_id.$uid";
+    final existing = _prefs.getString(key);
+    if (existing != null && existing.isNotEmpty) {
+      return existing;
+    }
+
+    final prefix = uid.length >= 8 ? uid.substring(0, 8) : uid;
+    final value = "device_${prefix}_${_uuid.v4().substring(0, 8)}";
+    await _prefs.setString(key, value);
+    return value;
+  }
+}

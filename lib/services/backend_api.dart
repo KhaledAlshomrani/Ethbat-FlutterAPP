@@ -1,0 +1,178 @@
+import "dart:convert";
+
+import "package:http/http.dart" as http;
+
+import "../core/app_controller.dart";
+import "../models/app_models.dart";
+
+class BackendApi {
+  BackendApi(this._controller);
+
+  final AppController _controller;
+  final http.Client _client = http.Client();
+
+  Uri _uri(String path, [Map<String, String?>? queryParameters]) {
+    final base = Uri.parse(_controller.baseUrl);
+    final resolved = base.resolve(path.startsWith("/") ? path : "/$path");
+    final filtered = <String, String>{};
+    queryParameters?.forEach((key, value) {
+      if (value != null && value.isNotEmpty) {
+        filtered[key] = value;
+      }
+    });
+    return resolved.replace(queryParameters: filtered.isEmpty ? null : filtered);
+  }
+
+  Future<List<ChallengeActivity>> fetchRecentChallenges(
+    String token, {
+    int limit = 3,
+  }) async {
+    final json = await _request(
+      method: "GET",
+      path: "/challenges/recent",
+      token: token,
+      queryParameters: {
+        "limit": "$limit",
+      },
+    );
+
+    final items = (json["items"] as List<dynamic>? ?? const [])
+        .map((entry) => ChallengeActivity.fromJson(entry as Map<String, dynamic>))
+        .toList();
+    return items;
+  }
+
+  Future<ChallengePage> fetchChallengeHistory(
+    String token, {
+    int limit = 20,
+    int? cursor,
+    String? cursorId,
+  }) async {
+    final json = await _request(
+      method: "GET",
+      path: "/challenges",
+      token: token,
+      queryParameters: {
+        "limit": "$limit",
+        "cursor": cursor?.toString(),
+        "cursor_id": cursorId,
+      },
+    );
+
+    final items = (json["items"] as List<dynamic>? ?? const [])
+        .map((entry) => ChallengeActivity.fromJson(entry as Map<String, dynamic>))
+        .toList();
+
+    return ChallengePage(
+      items: items,
+      hasMore: json["has_more"] == true,
+      nextCursor: _parseInt(json["next_cursor"]),
+      nextCursorId: json["next_cursor_id"]?.toString(),
+    );
+  }
+
+  Future<void> submitDecision({
+    required String token,
+    required String challengeId,
+    required String deviceId,
+    required String decision,
+  }) async {
+    await _request(
+      method: "POST",
+      path: "/submitDecision",
+      token: token,
+      body: {
+        "challenge_id": challengeId,
+        "device_id": deviceId,
+        "decision": decision,
+      },
+    );
+  }
+
+  Future<EnrollmentResult> completeEnrollment({
+    required String token,
+    String? sessionId,
+    String? code6Digit,
+  }) async {
+    final json = await _request(
+      method: "POST",
+      path: "/mobile/enroll/complete",
+      token: token,
+      body: {
+        if (sessionId != null) "session_id": sessionId,
+        if (code6Digit != null) "code_6digit": code6Digit,
+      },
+    );
+    return EnrollmentResult.fromJson(json);
+  }
+
+  Future<RecoveryBundle> initRecovery(String token) async {
+    final json = await _request(
+      method: "POST",
+      path: "/security/init-recovery",
+      token: token,
+      body: const {},
+    );
+    return RecoveryBundle.fromJson(json);
+  }
+
+  Future<Map<String, dynamic>> _request({
+    required String method,
+    required String path,
+    required String token,
+    Map<String, dynamic>? body,
+    Map<String, String?>? queryParameters,
+  }) async {
+    final uri = _uri(path, queryParameters);
+    final headers = {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $token",
+    };
+
+    late http.Response response;
+    if (method == "GET") {
+      response = await _client.get(uri, headers: headers);
+    } else {
+      response = await _client.post(
+        uri,
+        headers: headers,
+        body: jsonEncode(body ?? const {}),
+      );
+    }
+
+    final decoded = response.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(response.body) as Map<String, dynamic>;
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return decoded;
+    }
+
+    throw ApiException(
+      decoded["error"]?.toString() ??
+          decoded["message"]?.toString() ??
+          "Request failed with status ${response.statusCode}",
+      statusCode: response.statusCode,
+    );
+  }
+
+  int? _parseInt(dynamic value) {
+    if (value == null) {
+      return null;
+    }
+    if (value is int) {
+      return value;
+    }
+    return int.tryParse(value.toString());
+  }
+}
+
+class ApiException implements Exception {
+  ApiException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}

@@ -1,0 +1,507 @@
+import "package:flutter/material.dart";
+import "package:provider/provider.dart";
+
+import "../core/app_controller.dart";
+import "../models/app_models.dart";
+import "../services/auth_service.dart";
+import "../services/backend_api.dart";
+import "../services/device_registry_service.dart";
+
+class WelcomeScreen extends StatelessWidget {
+  const WelcomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.watch<AppController>().strings;
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFFF4EADB),
+              Color(0xFFEAC8AA),
+              Color(0xFFD7B37B),
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Spacer(),
+                Text(
+                  strings.appTitle,
+                  style: theme.textTheme.headlineLarge?.copyWith(
+                    fontSize: 44,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  strings.tagline,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.78),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const _FeatureStrip(
+                  icon: Icons.bolt_rounded,
+                  title: "Live push fallback polling",
+                  subtitle: "Stays useful while backend notifications are being finished.",
+                ),
+                const SizedBox(height: 14),
+                const _FeatureStrip(
+                  icon: Icons.fingerprint_rounded,
+                  title: "Biometric approval",
+                  subtitle: "Every approve or deny action is gated through device biometrics.",
+                ),
+                const SizedBox(height: 14),
+                const _FeatureStrip(
+                  icon: Icons.qr_code_scanner_rounded,
+                  title: "QR and code linking",
+                  subtitle: "Connect a website by scanning or typing the 6-digit fallback code.",
+                ),
+                const Spacer(),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const LoginScreen(),
+                        ),
+                      );
+                    },
+                    child: Text(strings.login),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const RegisterScreen(),
+                        ),
+                      );
+                    },
+                    child: Text(strings.register),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  bool _submitting = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final strings = context.read<AppController>().strings;
+    if (!_formKey.currentState!.validate()) {
+      setState(() {
+        _error = strings.invalidForm;
+      });
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+
+    try {
+      await context.read<AuthService>().signIn(
+            email: _emailController.text,
+            password: _passwordController.text,
+          );
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pop();
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error.toString();
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.watch<AppController>().strings;
+
+    return _AuthFrame(
+      title: strings.login,
+      child: Form(
+        key: _formKey,
+        child: Column(
+          children: [
+            TextFormField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(labelText: strings.email),
+              validator: (value) =>
+                  (value == null || value.trim().isEmpty) ? strings.invalidForm : null,
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _passwordController,
+              obscureText: true,
+              decoration: InputDecoration(labelText: strings.password),
+              validator: (value) =>
+                  (value == null || value.length < 6) ? strings.invalidForm : null,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 14),
+              _InlineError(message: _error!),
+            ],
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _submitting ? null : _submit,
+                child: Text(_submitting ? "..." : strings.login),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class RegisterScreen extends StatefulWidget {
+  const RegisterScreen({super.key});
+
+  @override
+  State<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+class _RegisterScreenState extends State<RegisterScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _firstNameController = TextEditingController();
+  final _lastNameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  bool _submitting = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _firstNameController.dispose();
+    _lastNameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final strings = context.read<AppController>().strings;
+    final registryService = context.read<DeviceRegistryService>();
+    final backendApi = context.read<BackendApi>();
+    if (!_formKey.currentState!.validate()) {
+      setState(() {
+        _error = strings.invalidForm;
+      });
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+
+    try {
+      final auth = context.read<AuthService>();
+      final credential = await auth.register(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+
+      final fullName =
+          "${_firstNameController.text.trim()} ${_lastNameController.text.trim()}"
+              .trim();
+      if (fullName.isNotEmpty) {
+        await credential.user?.updateDisplayName(fullName);
+      }
+
+      if (credential.user != null) {
+        await registryService.ensureBootstrapped(credential.user!);
+      }
+
+      RecoveryBundle? bundle;
+      try {
+        bundle = await backendApi.initRecovery(await auth.idToken());
+      } catch (_) {
+        bundle = null;
+      }
+
+      if (!mounted) {
+        return;
+      }
+
+      if (bundle != null) {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => _RecoveryBundleDialog(bundle: bundle!),
+        );
+      }
+
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error.toString();
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.watch<AppController>().strings;
+
+    return _AuthFrame(
+      title: strings.createAccount,
+      child: Form(
+        key: _formKey,
+        child: Column(
+          children: [
+            TextFormField(
+              controller: _firstNameController,
+              decoration: InputDecoration(labelText: strings.firstName),
+              validator: (value) =>
+                  (value == null || value.trim().isEmpty) ? strings.invalidForm : null,
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _lastNameController,
+              decoration: InputDecoration(labelText: strings.lastName),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(labelText: strings.email),
+              validator: (value) =>
+                  (value == null || value.trim().isEmpty) ? strings.invalidForm : null,
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _passwordController,
+              obscureText: true,
+              decoration: InputDecoration(labelText: strings.password),
+              validator: (value) =>
+                  (value == null || value.length < 6) ? strings.invalidForm : null,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 14),
+              _InlineError(message: _error!),
+            ],
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _submitting ? null : _submit,
+                child: Text(_submitting ? "..." : strings.createAccount),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AuthFrame extends StatelessWidget {
+  const _AuthFrame({
+    required this.title,
+    required this.child,
+  });
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            Text(title, style: theme.textTheme.headlineMedium),
+            const SizedBox(height: 18),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: child,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FeatureStrip extends StatelessWidget {
+  const _FeatureStrip({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.84),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          children: [
+            Icon(icon, size: 28),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontSize: 16,
+                        ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(subtitle),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InlineError extends StatelessWidget {
+  const _InlineError({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFE3DE),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Text(message),
+      ),
+    );
+  }
+}
+
+class _RecoveryBundleDialog extends StatelessWidget {
+  const _RecoveryBundleDialog({required this.bundle});
+
+  final RecoveryBundle bundle;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.watch<AppController>().strings;
+
+    return AlertDialog(
+      title: Text(strings.savedNow),
+      content: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(strings.copiedHint),
+            const SizedBox(height: 16),
+            Text(strings.backupCodes),
+            const SizedBox(height: 8),
+            ...bundle.backupCodes.map(
+              (code) => Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: SelectableText(code),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(strings.recoveryKey),
+            const SizedBox(height: 8),
+            SelectableText(bundle.recoveryKey),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(strings.pick("I saved them", "تم الحفظ")),
+        ),
+      ],
+    );
+  }
+}
