@@ -135,6 +135,7 @@ class DeviceBootstrap {
     required this.model,
     required this.platform,
     required this.osVersion,
+    required this.publicKey,
     required this.notices,
     this.pushToken,
   });
@@ -143,6 +144,27 @@ class DeviceBootstrap {
   final String model;
   final String platform;
   final String osVersion;
+  final String publicKey;
   final String? pushToken;
   final List<String> notices;
+
+  DeviceBootstrap copyWith({
+    String? deviceId,
+    String? model,
+    String? platform,
+    String? osVersion,
+    String? publicKey,
+    String? pushToken,
+    List<String>? notices,
+  }) {
+    return DeviceBootstrap(
+      deviceId: deviceId ?? this.deviceId,
+      model: model ?? this.model,
+      platform: platform ?? this.platform,
+      osVersion: osVersion ?? this.osVersion,
+      publicKey: publicKey ?? this.publicKey,
+      pushToken: pushToken ?? this.pushToken,
+      notices: notices ?? this.notices,
+    );
+  }
 }

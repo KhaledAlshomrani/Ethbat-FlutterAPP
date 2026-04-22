@@ -52,19 +52,22 @@ class WelcomeScreen extends StatelessWidget {
                 const _FeatureStrip(
                   icon: Icons.bolt_rounded,
                   title: "Live push fallback polling",
-                  subtitle: "Stays useful while backend notifications are being finished.",
+                  subtitle:
+                      "Stays useful while backend notifications are being finished.",
                 ),
                 const SizedBox(height: 14),
                 const _FeatureStrip(
                   icon: Icons.fingerprint_rounded,
                   title: "Biometric approval",
-                  subtitle: "Every approve or deny action is gated through device biometrics.",
+                  subtitle:
+                      "Every approve or deny action is gated through device biometrics.",
                 ),
                 const SizedBox(height: 14),
                 const _FeatureStrip(
                   icon: Icons.qr_code_scanner_rounded,
                   title: "QR and code linking",
-                  subtitle: "Connect a website by scanning or typing the 6-digit fallback code.",
+                  subtitle:
+                      "Connect a website by scanning or typing the 6-digit fallback code.",
                 ),
                 const Spacer(),
                 SizedBox(
@@ -178,16 +181,18 @@ class _LoginScreenState extends State<LoginScreen> {
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
               decoration: InputDecoration(labelText: strings.email),
-              validator: (value) =>
-                  (value == null || value.trim().isEmpty) ? strings.invalidForm : null,
+              validator: (value) => (value == null || value.trim().isEmpty)
+                  ? strings.invalidForm
+                  : null,
             ),
             const SizedBox(height: 14),
             TextFormField(
               controller: _passwordController,
               obscureText: true,
               decoration: InputDecoration(labelText: strings.password),
-              validator: (value) =>
-                  (value == null || value.length < 6) ? strings.invalidForm : null,
+              validator: (value) => (value == null || value.length < 6)
+                  ? strings.invalidForm
+                  : null,
             ),
             if (_error != null) ...[
               const SizedBox(height: 14),
@@ -264,13 +269,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
         await credential.user?.updateDisplayName(fullName);
       }
 
+      DeviceBootstrap? bootstrap;
       if (credential.user != null) {
-        await registryService.ensureBootstrapped(credential.user!);
+        bootstrap = await registryService.ensureBootstrapped(credential.user!);
+      }
+
+      final token = await auth.idToken();
+      if (credential.user != null && bootstrap != null) {
+        await backendApi.registerDevice(
+          token: token,
+          userId: credential.user!.uid,
+          deviceId: bootstrap.deviceId,
+          platform: bootstrap.platform,
+          model: bootstrap.model,
+          osVersion: bootstrap.osVersion,
+          pushToken: bootstrap.pushToken,
+          publicKey: bootstrap.publicKey,
+        );
       }
 
       RecoveryBundle? bundle;
       try {
-        bundle = await backendApi.initRecovery(await auth.idToken());
+        bundle = await backendApi.initRecovery(token);
       } catch (_) {
         bundle = null;
       }
@@ -320,8 +340,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             TextFormField(
               controller: _firstNameController,
               decoration: InputDecoration(labelText: strings.firstName),
-              validator: (value) =>
-                  (value == null || value.trim().isEmpty) ? strings.invalidForm : null,
+              validator: (value) => (value == null || value.trim().isEmpty)
+                  ? strings.invalidForm
+                  : null,
             ),
             const SizedBox(height: 14),
             TextFormField(
@@ -333,16 +354,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
               decoration: InputDecoration(labelText: strings.email),
-              validator: (value) =>
-                  (value == null || value.trim().isEmpty) ? strings.invalidForm : null,
+              validator: (value) => (value == null || value.trim().isEmpty)
+                  ? strings.invalidForm
+                  : null,
             ),
             const SizedBox(height: 14),
             TextFormField(
               controller: _passwordController,
               obscureText: true,
               decoration: InputDecoration(labelText: strings.password),
-              validator: (value) =>
-                  (value == null || value.length < 6) ? strings.invalidForm : null,
+              validator: (value) => (value == null || value.length < 6)
+                  ? strings.invalidForm
+                  : null,
             ),
             if (_error != null) ...[
               const SizedBox(height: 14),

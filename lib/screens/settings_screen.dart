@@ -46,14 +46,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (user == null) {
       return;
     }
+    final registryService = context.read<DeviceRegistryService>();
+    final authService = context.read<AuthService>();
+    final backendApi = context.read<BackendApi>();
+    final strings = context.read<AppController>().strings;
 
     setState(() {
       _syncing = true;
     });
 
     try {
-      final bootstrap =
-          await context.read<DeviceRegistryService>().ensureBootstrapped(user);
+      final bootstrap = await registryService.ensureBootstrapped(user);
+      final token = await authService.idToken();
+      await backendApi.registerDevice(
+        token: token,
+        userId: user.uid,
+        deviceId: bootstrap.deviceId,
+        platform: bootstrap.platform,
+        model: bootstrap.model,
+        osVersion: bootstrap.osVersion,
+        pushToken: bootstrap.pushToken,
+        publicKey: bootstrap.publicKey,
+      );
       widget.onBootstrapChanged(bootstrap);
       if (!mounted) {
         return;
@@ -61,10 +75,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            context.read<AppController>().strings.pick(
-                  "Device profile synced.",
-                  "تمت مزامنة ملف الجهاز.",
-                ),
+            strings.pick(
+              "Device profile synced.",
+              "تمت مزامنة ملف الجهاز.",
+            ),
           ),
         ),
       );
@@ -96,7 +110,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Text(strings.settings, style: Theme.of(context).textTheme.headlineMedium),
+            Text(strings.settings,
+                style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 16),
             Card(
               child: Padding(
@@ -110,7 +125,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 8),
                     Text("${strings.model}: ${bootstrap.model}"),
                     const SizedBox(height: 8),
-                    Text("${strings.pushToken}: ${shortValue(bootstrap.pushToken)}"),
+                    Text(
+                        "${strings.pushToken}: ${shortValue(bootstrap.pushToken)}"),
+                    const SizedBox(height: 8),
+                    Text("Public key: ${shortValue(bootstrap.publicKey)}"),
                     const SizedBox(height: 8),
                     Text("${bootstrap.platform} • ${bootstrap.osVersion}"),
                   ],
@@ -310,9 +328,11 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                 children: [
                   Text(strings.pick("Upcoming flows", "المهام القادمة")),
                   const SizedBox(height: 12),
-                  Text("• ${strings.backendTodo(strings.pick("Regenerate backup codes", "إعادة توليد الرموز"))}"),
+                  Text(
+                      "• ${strings.backendTodo(strings.pick("Regenerate backup codes", "إعادة توليد الرموز"))}"),
                   const SizedBox(height: 8),
-                  Text("• ${strings.backendTodo(strings.pick("Transfer to new phone", "نقل إلى هاتف جديد"))}"),
+                  Text(
+                      "• ${strings.backendTodo(strings.pick("Transfer to new phone", "نقل إلى هاتف جديد"))}"),
                 ],
               ),
             ),

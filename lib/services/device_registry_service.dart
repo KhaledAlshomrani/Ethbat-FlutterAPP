@@ -25,15 +25,75 @@ class DeviceRegistryService {
   Future<DeviceBootstrap> ensureBootstrapped(User user) async {
     final notices = <String>[];
     final deviceId = await _localStore.getOrCreateDeviceId(user.uid);
+    final keyPair = await _localStore.getOrCreateDeviceKeyPair(user.uid);
     final deviceMeta = await _readDeviceMeta();
 
     String? pushToken;
     try {
       pushToken = await _messagingService.requestPushToken();
+      if (pushToken == null || pushToken.isEmpty) {
+        notices.add("Push token is still pending.");
+      }
     } catch (error) {
       notices.add("Push token unavailable: $error");
     }
 
+    await _syncUserAndDevice(
+      user: user,
+      deviceId: deviceId,
+      deviceMeta: deviceMeta,
+      publicKey: keyPair.publicKey,
+      pushToken: pushToken,
+      notices: notices,
+    );
+
+    return DeviceBootstrap(
+      deviceId: deviceId,
+      model: deviceMeta.model,
+      platform: deviceMeta.platform,
+      osVersion: deviceMeta.osVersion,
+      publicKey: keyPair.publicKey,
+      pushToken: pushToken,
+      notices: notices,
+    );
+  }
+
+  Future<DeviceBootstrap> syncPushToken(User user, String pushToken) async {
+    final normalized = pushToken.trim();
+    if (normalized.isEmpty) {
+      throw ArgumentError("pushToken cannot be empty.");
+    }
+    final notices = <String>[];
+    final deviceId = await _localStore.getOrCreateDeviceId(user.uid);
+    final keyPair = await _localStore.getOrCreateDeviceKeyPair(user.uid);
+    final deviceMeta = await _readDeviceMeta();
+    await _syncUserAndDevice(
+      user: user,
+      deviceId: deviceId,
+      deviceMeta: deviceMeta,
+      publicKey: keyPair.publicKey,
+      pushToken: normalized,
+      notices: notices,
+    );
+    return DeviceBootstrap(
+      deviceId: deviceId,
+      model: deviceMeta.model,
+      platform: deviceMeta.platform,
+      osVersion: deviceMeta.osVersion,
+      publicKey: keyPair.publicKey,
+      pushToken: normalized,
+      notices: notices,
+    );
+  }
+
+  Future<void> _syncUserAndDevice({
+    required User user,
+    required String deviceId,
+    required _DeviceMeta deviceMeta,
+    required String publicKey,
+    required String? pushToken,
+    required List<String> notices,
+  }) async {
     try {
       await _upsertUserDocuments(user, pushToken);
     } catch (error) {
@@ -41,33 +101,16 @@ class DeviceRegistryService {
     }
 
     try {
-      await _firestore.collection("devices").doc(deviceId).set(
-        {
-          "device_id": deviceId,
-          "user_id": user.uid,
-          "active": true,
-          "platform": deviceMeta.platform,
-          "model": deviceMeta.model,
-          "os_version": deviceMeta.osVersion,
-          "push_token": pushToken ?? "",
-          "public_key": "pending_device_key_registration",
-          "created_at": FieldValue.serverTimestamp(),
-          "last_seen_at": FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
+      await _upsertDeviceDocument(
+        user: user,
+        deviceId: deviceId,
+        deviceMeta: deviceMeta,
+        publicKey: publicKey,
+        pushToken: pushToken,
       );
     } catch (error) {
       notices.add("Could not sync device record: $error");
     }
-
-    return DeviceBootstrap(
-      deviceId: deviceId,
-      model: deviceMeta.model,
-      platform: deviceMeta.platform,
-      osVersion: deviceMeta.osVersion,
-      pushToken: pushToken,
-      notices: notices,
-    );
   }
 
   Future<void> _upsertUserDocuments(User user, String? pushToken) async {
@@ -98,7 +141,31 @@ class DeviceRegistryService {
       {
         ...basePayload,
         "Location": const GeoPoint(0, 0),
-        "Token": pushToken ?? "",
+        if (pushToken != null && pushToken.isNotEmpty) "Token": pushToken,
+      },
+      SetOptions(merge: true),
+    );
+  }
+
+  Future<void> _upsertDeviceDocument({
+    required User user,
+    required String deviceId,
+    required _DeviceMeta deviceMeta,
+    required String publicKey,
+    required String? pushToken,
+  }) {
+    return _firestore.collection("devices").doc(deviceId).set(
+      {
+        "device_id": deviceId,
+        "user_id": user.uid,
+        "active": true,
+        "platform": deviceMeta.platform,
+        "model": deviceMeta.model,
+        "os_version": deviceMeta.osVersion,
+        if (pushToken != null && pushToken.isNotEmpty) "push_token": pushToken,
+        "public_key": publicKey,
+        "created_at": FieldValue.serverTimestamp(),
+        "last_seen_at": FieldValue.serverTimestamp(),
       },
       SetOptions(merge: true),
     );

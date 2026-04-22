@@ -20,7 +20,8 @@ class BackendApi {
         filtered[key] = value;
       }
     });
-    return resolved.replace(queryParameters: filtered.isEmpty ? null : filtered);
+    return resolved.replace(
+        queryParameters: filtered.isEmpty ? null : filtered);
   }
 
   Future<List<ChallengeActivity>> fetchRecentChallenges(
@@ -37,7 +38,8 @@ class BackendApi {
     );
 
     final items = (json["items"] as List<dynamic>? ?? const [])
-        .map((entry) => ChallengeActivity.fromJson(entry as Map<String, dynamic>))
+        .map((entry) =>
+            ChallengeActivity.fromJson(entry as Map<String, dynamic>))
         .toList();
     return items;
   }
@@ -60,7 +62,8 @@ class BackendApi {
     );
 
     final items = (json["items"] as List<dynamic>? ?? const [])
-        .map((entry) => ChallengeActivity.fromJson(entry as Map<String, dynamic>))
+        .map((entry) =>
+            ChallengeActivity.fromJson(entry as Map<String, dynamic>))
         .toList();
 
     return ChallengePage(
@@ -104,6 +107,34 @@ class BackendApi {
       },
     );
     return EnrollmentResult.fromJson(json);
+  }
+
+  Future<void> registerDevice({
+    required String token,
+    required String userId,
+    required String deviceId,
+    required String platform,
+    required String model,
+    required String osVersion,
+    String? pushToken,
+    String? publicKey,
+    bool active = true,
+  }) async {
+    await _request(
+      method: "POST",
+      path: "/registerDevice",
+      token: token,
+      body: {
+        "user_id": userId,
+        "device_id": deviceId,
+        "public_key": publicKey,
+        "push_token": pushToken ?? "",
+        "platform": platform,
+        "model": model,
+        "os_version": osVersion,
+        "active": active,
+      },
+    );
   }
 
   Future<RecoveryBundle> initRecovery(String token) async {
