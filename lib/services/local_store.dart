@@ -49,6 +49,14 @@ class LocalStore {
     );
   }
 
+  String? getLastSyncedPushToken(String uid) {
+    return _prefs.getString("push_token_synced.$uid");
+  }
+
+  Future<void> setLastSyncedPushToken(String uid, String pushToken) async {
+    await _prefs.setString("push_token_synced.$uid", pushToken);
+  }
+
   bool _isNonEmpty(String? value) {
     return value != null && value.isNotEmpty;
   }

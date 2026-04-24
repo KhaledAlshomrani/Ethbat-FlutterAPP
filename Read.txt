@@ -1,0 +1,353 @@
+﻿# PURPOSE OF THIS FILE
+# This Read.txt is the functional and technical documentation for the Ethbat mobile app.
+# It is meant for developers, testers, and maintainers.
+# IMPORTANT: update this file whenever a feature, flow, API contract, or security behavior changes.
+
+Ethbat Flutter App - Detailed Feature + Implementation Documentation
+
+====================================================================
+1) App Architecture and Startup
+====================================================================
+- Entry point: lib/main.dart
+- App stack:
+  - Flutter UI + Provider state/dependency injection
+  - Firebase Auth for identity
+  - Firebase Messaging (FCM token management)
+  - Cloud Firestore (device/user mirror docs)
+  - Backend REST API (challenge + enrollment + recovery + register device)
+
+Startup sequence (main.dart):
+1. WidgetsFlutterBinding.ensureInitialized()
+2. Firebase.initializeApp(...) using lib/firebase_options.dart
+3. SharedPreferences loaded
+4. Service objects created and injected using Provider:
+   - AppController
+   - LocalStore
+   - AuthService
+   - MessagingService
+   - DeviceRegistryService
+   - BiometricService
+   - BackendApi
+5. StreamProvider<User?> listens to Firebase auth state
+6. Root widget = RootGate
+
+====================================================================
+2) Routing and Screen Access
+====================================================================
+- RootGate decides:
+  - user == null -> Welcome/Auth screens
+  - user != null -> bootstrap session -> AppShell
+- AppShell tabs:
+  - Home
+  - Link
+  - Settings
+- Navigation style:
+  - BottomNavigationBar + IndexedStack (keeps tab state alive)
+
+====================================================================
+3) Authentication Flows
+====================================================================
+3.1 Login flow (lib/screens/auth_flow.dart)
+- Validates form inputs
+- Calls AuthService.signIn(email, password)
+- On success:
+  1. Calls DeviceRegistryService.ensureBootstrapped(user)
+  2. Calls BackendApi.registerDevice(...)
+  3. Calls DeviceRegistryService.markPushTokenSynced(...)
+- Then returns to root (authenticated shell appears)
+
+3.2 Register flow (lib/screens/auth_flow.dart)
+- Validates form inputs
+- Calls AuthService.register(email, password)
+- Updates displayName on Firebase user
+- On success:
+  1. Calls DeviceRegistryService.ensureBootstrapped(user)
+  2. Calls BackendApi.registerDevice(...)
+  3. Calls DeviceRegistryService.markPushTokenSynced(...)
+  4. Calls BackendApi.initRecovery(token)
+  5. Shows backup codes + recovery key dialog
+
+Important order currently implemented:
+- Create account -> register device -> init recovery
+
+====================================================================
+4) Device Identity, Ed25519 Key Pair, and Local Persistence
+====================================================================
+Main files:
+- lib/services/local_store.dart
+- lib/services/device_registry_service.dart
+
+4.1 Device ID generation
+- Method: LocalStore.getOrCreateDeviceId(uid)
+- Key in SharedPreferences: device_id.<uid>
+- If missing, generates value like: device_<uidPrefix>_<uuidPart>
+- Reused for same uid on same installation
+
+4.2 Ed25519 key pair generation (how it is done)
+- Package used: cryptography
+- Class used: Ed25519
+- Method: LocalStore.getOrCreateDeviceKeyPair(uid)
+- Steps:
+  1. Check SharedPreferences for existing keys:
+     - device_public_key.<uid>
+     - device_private_key.<uid>
+  2. If present, return existing keys
+  3. If missing:
+     - Generate new keypair via Ed25519().newKeyPair()
+     - Extract public key bytes
+     - Extract private key bytes
+     - Base64-encode both
+     - Save both values in SharedPreferences
+- Returned model: DeviceKeyPair(publicKey, privateKey)
+
+4.3 Security note about key storage
+- Current implementation stores private key in SharedPreferences.
+- This is functional but not strongest storage.
+- Future hardening: move private key to platform secure storage/keystore.
+
+====================================================================
+5) Push Token (FCM) Lifecycle
+====================================================================
+Main files:
+- lib/services/messaging_service.dart
+- lib/screens/root_gate.dart
+- lib/services/local_store.dart
+- lib/services/device_registry_service.dart
+
+5.1 How push token is obtained
+- Service: MessagingService
+- requestPushToken():
+  - Enables auto-init
+  - Requests notification permission
+  - Calls getToken() with retry loop
+- currentPushToken():
+  - Also enables auto-init
+  - Gets token with shorter retry loop
+
+5.2 Retry behavior
+- _getTokenWithRetry(retryCount, retryDelay)
+- Calls FirebaseMessaging.getToken() multiple times
+- Returns first non-empty token, or null if still unavailable
+
+5.3 When token is sent to backend
+- During successful login/register (full registerDevice)
+- On app open only if token changed
+- On onTokenRefresh events from FirebaseMessaging
+
+5.4 How token-change detection works
+- LocalStore stores last synced token per user:
+  - push_token_synced.<uid>
+- DeviceRegistryService.shouldSyncPushToken compares current token with saved one
+- If different -> sync required
+- After successful backend sync -> markPushTokenSynced saves latest token
+
+====================================================================
+6) Device Registration Policy (Current)
+====================================================================
+Register endpoint:
+- POST /registerDevice
+
+Current rule implemented in app:
+- Full device register is executed on:
+  - successful login
+  - successful registration
+- App open does NOT do full user/device upsert anymore.
+- App open may call /registerDevice only for push token refresh scenarios.
+
+What is sent in registerDevice payload:
+- user_id
+- device_id
+- public_key
+- push_token
+- platform
+- model
+- os_version
+- active
+
+====================================================================
+7) RootGate Session Bootstrap Behavior
+====================================================================
+File: lib/screens/root_gate.dart
+
+For logged-in users:
+1. bootstrapForSession(user):
+   - Reads device id + key pair + device metadata + current push token
+   - Does not upsert Firestore user/device docs
+2. _syncPushTokenIfNeeded(...):
+   - If current token differs from last synced token, sends /registerDevice
+3. Listens to MessagingService.onTokenRefresh
+   - On refresh token event, sends /registerDevice with same device identity
+
+Result:
+- Lower write noise
+- Keeps push token fresh without re-running full bootstrap writes every app open
+
+====================================================================
+8) Home Feature (Challenge Monitoring + Decisions)
+====================================================================
+File: lib/screens/home_screen.dart
+
+Features:
+- Polling every 8 seconds
+- Pull-to-refresh
+- Recent challenges + paginated history
+- Auto prompt bottom sheet for pending challenge
+- Approve/Deny flow
+
+Decision submission path:
+1. User taps approve or deny
+2. Biometric check
+3. Backend call: POST /submitDecision
+4. UI refreshes challenge lists
+
+====================================================================
+9) Biometrics: Package and Integration Details
+====================================================================
+File: lib/services/biometric_service.dart
+- Package used: local_auth
+- Service: BiometricService.authenticate(reason)
+
+Implementation details:
+1. Checks support using:
+   - isDeviceSupported()
+   - canCheckBiometrics
+2. If no biometric capability, returns true (pass-through behavior)
+3. If available, calls authenticate(...) with:
+   - biometricOnly: true
+   - stickyAuth: true
+4. Any exception returns false
+
+Where applied:
+- Challenge decisions in ChallengeDecisionSheet before backend submitDecision call
+
+====================================================================
+10) Linking Feature (Website Enrollment)
+====================================================================
+File: lib/screens/linking_screen.dart
+
+Supports two input methods:
+1. QR scan
+   - Package: mobile_scanner
+   - Expected format: ethbat://enroll?session=<session_id>
+2. Manual 6-digit code
+
+Both methods call:
+- BackendApi.completeEnrollment(...)
+- Endpoint: POST /mobile/enroll/complete
+
+Displays:
+- link_id
+- backend message
+
+====================================================================
+11) Settings + Privacy Behavior (Current)
+====================================================================
+File: lib/screens/settings_screen.dart
+
+Now visible:
+- Language selection (English/Arabic)
+- Account settings entry
+- Sign out
+
+Now hidden/removed from UI:
+- User email display
+- Device ID/model/platform/public key/push token display
+- Backend base URL field
+- Save URL button
+- Manual device sync button
+- Bootstrap notices panel
+
+Note:
+- Backend URL is still technically present inside AppController (internal config),
+  but user cannot view/edit it in the Settings UI.
+
+====================================================================
+12) Account Settings and Recovery
+====================================================================
+File: lib/screens/settings_screen.dart (AccountSettingsScreen)
+
+Current feature:
+- Calls POST /security/init-recovery
+- Shows returned backup codes and recovery key
+
+Also includes visible placeholders for future account flows:
+- Regenerate backup codes
+- Transfer to new phone
+
+====================================================================
+13) Backend API Layer (Mobile Side)
+====================================================================
+File: lib/services/backend_api.dart
+
+Implemented methods:
+- fetchRecentChallenges -> GET /challenges/recent
+- fetchChallengeHistory -> GET /challenges
+- submitDecision -> POST /submitDecision
+- completeEnrollment -> POST /mobile/enroll/complete
+- registerDevice -> POST /registerDevice
+- initRecovery -> POST /security/init-recovery
+
+Request security:
+- Uses Authorization: Bearer <Firebase ID token>
+
+Error model:
+- Throws ApiException with backend error/message and status code
+
+====================================================================
+14) Localization and Direction
+====================================================================
+Files:
+- lib/core/strings.dart
+- lib/core/app_controller.dart
+- lib/main.dart
+
+Behavior:
+- Supported locales: en, ar
+- Locale persisted in SharedPreferences key app.locale
+- AppController controls locale state
+- Directionality switches globally:
+  - Arabic -> RTL
+  - English -> LTR
+
+====================================================================
+15) Data Written to Firestore by App (Current)
+====================================================================
+Written during ensureBootstrapped (login/register success):
+- users/<uid>
+- Rusers/<uid>
+- devices/<device_id>
+
+Device doc fields include:
+- device_id, user_id, active
+- platform, model, os_version
+- public_key
+- push_token (if available)
+- created_at, last_seen_at
+
+====================================================================
+16) Deep Link + Android Manifest Support
+====================================================================
+- Android manifest supports scheme/host for enroll links:
+  - ethbat://enroll
+- Linking screen QR parser reads session from query parameter
+
+====================================================================
+17) Known Limitations / Practical Notes
+====================================================================
+- Production backend /startChallenge (in challenge.routes.js) currently DOES include
+  best-effort FCM push sending:
+  - It reads device.push_token
+  - Sends admin.messaging().send(...)
+  - If push fails, challenge creation still succeeds
+- Private key storage is currently SharedPreferences (functional, not hardened).
+- Several account-management UX items are placeholders for future implementation.
+
+====================================================================
+18) Maintenance Checklist (when you change features)
+====================================================================
+When any feature changes, update this file with:
+1. Which files changed
+2. What behavior changed for user
+3. What backend endpoint contract changed (if any)
+4. Any security/storage implications
+5. Any migration/backward-compatibility notes

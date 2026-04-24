@@ -130,6 +130,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     final strings = context.read<AppController>().strings;
+    final registryService = context.read<DeviceRegistryService>();
+    final backendApi = context.read<BackendApi>();
     if (!_formKey.currentState!.validate()) {
       setState(() {
         _error = strings.invalidForm;
@@ -143,10 +145,31 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      await context.read<AuthService>().signIn(
-            email: _emailController.text,
-            password: _passwordController.text,
-          );
+      final auth = context.read<AuthService>();
+      final credential = await auth.signIn(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+      if (credential.user != null) {
+        final bootstrap = await registryService.ensureBootstrapped(
+          credential.user!,
+        );
+        final token = await auth.idToken();
+        await backendApi.registerDevice(
+          token: token,
+          userId: credential.user!.uid,
+          deviceId: bootstrap.deviceId,
+          platform: bootstrap.platform,
+          model: bootstrap.model,
+          osVersion: bootstrap.osVersion,
+          pushToken: bootstrap.pushToken,
+          publicKey: bootstrap.publicKey,
+        );
+        await registryService.markPushTokenSynced(
+          credential.user!,
+          bootstrap.pushToken,
+        );
+      }
       if (!mounted) {
         return;
       }
@@ -285,6 +308,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
           osVersion: bootstrap.osVersion,
           pushToken: bootstrap.pushToken,
           publicKey: bootstrap.publicKey,
+        );
+        await registryService.markPushTokenSynced(
+          credential.user!,
+          bootstrap.pushToken,
         );
       }
 

@@ -43,14 +43,7 @@ class _AppShellState extends State<AppShell> {
             },
           ),
           const LinkingScreen(),
-          SettingsScreen(
-            bootstrap: _bootstrap,
-            onBootstrapChanged: (value) {
-              setState(() {
-                _bootstrap = value;
-              });
-            },
-          ),
+          const SettingsScreen(),
         ],
       ),
       bottomNavigationBar: BottomNavigationBar(

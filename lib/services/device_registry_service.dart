@@ -22,6 +22,30 @@ class DeviceRegistryService {
   final MessagingService _messagingService;
   final DeviceInfoPlugin _deviceInfo = DeviceInfoPlugin();
 
+  Future<DeviceBootstrap> bootstrapForSession(User user) async {
+    final notices = <String>[];
+    final deviceId = await _localStore.getOrCreateDeviceId(user.uid);
+    final keyPair = await _localStore.getOrCreateDeviceKeyPair(user.uid);
+    final deviceMeta = await _readDeviceMeta();
+
+    String? pushToken;
+    try {
+      pushToken = await _messagingService.currentPushToken();
+    } catch (error) {
+      notices.add("Push token unavailable: $error");
+    }
+
+    return DeviceBootstrap(
+      deviceId: deviceId,
+      model: deviceMeta.model,
+      platform: deviceMeta.platform,
+      osVersion: deviceMeta.osVersion,
+      publicKey: keyPair.publicKey,
+      pushToken: pushToken,
+      notices: notices,
+    );
+  }
+
   Future<DeviceBootstrap> ensureBootstrapped(User user) async {
     final notices = <String>[];
     final deviceId = await _localStore.getOrCreateDeviceId(user.uid);
@@ -58,32 +82,21 @@ class DeviceRegistryService {
     );
   }
 
-  Future<DeviceBootstrap> syncPushToken(User user, String pushToken) async {
-    final normalized = pushToken.trim();
-    if (normalized.isEmpty) {
-      throw ArgumentError("pushToken cannot be empty.");
+  Future<bool> shouldSyncPushToken(User user, String? pushToken) async {
+    final normalized = pushToken?.trim();
+    if (normalized == null || normalized.isEmpty) {
+      return false;
     }
-    final notices = <String>[];
-    final deviceId = await _localStore.getOrCreateDeviceId(user.uid);
-    final keyPair = await _localStore.getOrCreateDeviceKeyPair(user.uid);
-    final deviceMeta = await _readDeviceMeta();
-    await _syncUserAndDevice(
-      user: user,
-      deviceId: deviceId,
-      deviceMeta: deviceMeta,
-      publicKey: keyPair.publicKey,
-      pushToken: normalized,
-      notices: notices,
-    );
-    return DeviceBootstrap(
-      deviceId: deviceId,
-      model: deviceMeta.model,
-      platform: deviceMeta.platform,
-      osVersion: deviceMeta.osVersion,
-      publicKey: keyPair.publicKey,
-      pushToken: normalized,
-      notices: notices,
-    );
+    final previous = _localStore.getLastSyncedPushToken(user.uid);
+    return previous != normalized;
+  }
+
+  Future<void> markPushTokenSynced(User user, String? pushToken) async {
+    final normalized = pushToken?.trim();
+    if (normalized == null || normalized.isEmpty) {
+      return;
+    }
+    await _localStore.setLastSyncedPushToken(user.uid, normalized);
   }
 
   Future<void> _syncUserAndDevice({

@@ -44,7 +44,7 @@ class _BootstrapGateState extends State<_BootstrapGate> {
   @override
   void initState() {
     super.initState();
-    _future = _bootstrapAndRegister();
+    _future = _bootstrapSession();
   }
 
   @override
@@ -53,7 +53,7 @@ class _BootstrapGateState extends State<_BootstrapGate> {
     if (oldWidget.user.uid != widget.user.uid) {
       _tokenRefreshSubscription?.cancel();
       _bootstrap = null;
-      _future = _bootstrapAndRegister();
+      _future = _bootstrapSession();
     }
   }
 
@@ -63,35 +63,12 @@ class _BootstrapGateState extends State<_BootstrapGate> {
     super.dispose();
   }
 
-  Future<DeviceBootstrap> _bootstrapAndRegister() async {
+  Future<DeviceBootstrap> _bootstrapSession() async {
     final registry = context.read<DeviceRegistryService>();
-    final backendApi = context.read<BackendApi>();
-    final authService = context.read<AuthService>();
-
-    var bootstrap = await registry.ensureBootstrapped(widget.user);
-    try {
-      final token = await authService.idToken();
-      await backendApi.registerDevice(
-        token: token,
-        userId: widget.user.uid,
-        deviceId: bootstrap.deviceId,
-        platform: bootstrap.platform,
-        model: bootstrap.model,
-        osVersion: bootstrap.osVersion,
-        pushToken: bootstrap.pushToken,
-        publicKey: bootstrap.publicKey,
-      );
-    } catch (error) {
-      bootstrap = bootstrap.copyWith(
-        notices: [
-          ...bootstrap.notices,
-          "Could not sync backend registration: $error",
-        ],
-      );
-    }
-
+    final bootstrap = await registry.bootstrapForSession(widget.user);
     _bootstrap = bootstrap;
     _attachTokenRefreshListener();
+    await _syncPushTokenIfNeeded(bootstrap);
     return bootstrap;
   }
 
@@ -103,18 +80,16 @@ class _BootstrapGateState extends State<_BootstrapGate> {
         .listen(_handleTokenRefresh);
   }
 
-  Future<void> _handleTokenRefresh(String token) async {
-    final normalized = token.trim();
-    if (normalized.isEmpty || !mounted || _syncingTokenRefresh) {
-      return;
-    }
-    _syncingTokenRefresh = true;
-
+  Future<void> _syncPushTokenIfNeeded(DeviceBootstrap bootstrap) async {
+    final pushToken = bootstrap.pushToken?.trim();
     final registry = context.read<DeviceRegistryService>();
     final backendApi = context.read<BackendApi>();
     final authService = context.read<AuthService>();
+    if (!await registry.shouldSyncPushToken(widget.user, pushToken)) {
+      return;
+    }
+
     try {
-      final bootstrap = await registry.syncPushToken(widget.user, normalized);
       final idToken = await authService.idToken();
       await backendApi.registerDevice(
         token: idToken,
@@ -123,14 +98,51 @@ class _BootstrapGateState extends State<_BootstrapGate> {
         platform: bootstrap.platform,
         model: bootstrap.model,
         osVersion: bootstrap.osVersion,
-        pushToken: normalized,
+        pushToken: pushToken,
         publicKey: bootstrap.publicKey,
       );
+      await registry.markPushTokenSynced(widget.user, pushToken);
       if (!mounted) {
         return;
       }
       setState(() {
-        _bootstrap = bootstrap;
+        _bootstrap = bootstrap.copyWith(pushToken: pushToken);
+      });
+    } catch (_) {
+      // App-open push sync is best-effort.
+    }
+  }
+
+  Future<void> _handleTokenRefresh(String token) async {
+    final normalized = token.trim();
+    if (normalized.isEmpty || !mounted || _syncingTokenRefresh) {
+      return;
+    }
+    _syncingTokenRefresh = true;
+
+    final backendApi = context.read<BackendApi>();
+    final authService = context.read<AuthService>();
+    final registry = context.read<DeviceRegistryService>();
+    final current =
+        _bootstrap ?? await registry.bootstrapForSession(widget.user);
+    try {
+      final idToken = await authService.idToken();
+      await backendApi.registerDevice(
+        token: idToken,
+        userId: widget.user.uid,
+        deviceId: current.deviceId,
+        platform: current.platform,
+        model: current.model,
+        osVersion: current.osVersion,
+        pushToken: normalized,
+        publicKey: current.publicKey,
+      );
+      await registry.markPushTokenSynced(widget.user, normalized);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _bootstrap = current.copyWith(pushToken: normalized);
       });
     } catch (_) {
       // Token refresh sync is best-effort.
@@ -187,7 +199,7 @@ class _BootstrapGateState extends State<_BootstrapGate> {
                       onPressed: () {
                         setState(() {
                           _bootstrap = null;
-                          _future = _bootstrapAndRegister();
+                          _future = _bootstrapSession();
                         });
                       },
                       child: Text(strings.pick("Retry", "إعادة المحاولة")),

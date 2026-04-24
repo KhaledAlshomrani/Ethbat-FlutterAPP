@@ -1,139 +1,27 @@
-import "package:firebase_auth/firebase_auth.dart";
 import "package:flutter/material.dart";
 import "package:provider/provider.dart";
 
 import "../core/app_controller.dart";
-import "../core/formatters.dart";
 import "../models/app_models.dart";
 import "../services/auth_service.dart";
 import "../services/backend_api.dart";
-import "../services/device_registry_service.dart";
 
-class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({
-    super.key,
-    required this.bootstrap,
-    required this.onBootstrapChanged,
-  });
-
-  final DeviceBootstrap bootstrap;
-  final ValueChanged<DeviceBootstrap> onBootstrapChanged;
-
-  @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
-}
-
-class _SettingsScreenState extends State<SettingsScreen> {
-  late TextEditingController _baseUrlController;
-  bool _syncing = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _baseUrlController = TextEditingController(
-      text: context.read<AppController>().baseUrl,
-    );
-  }
-
-  @override
-  void dispose() {
-    _baseUrlController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _syncDevice() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      return;
-    }
-    final registryService = context.read<DeviceRegistryService>();
-    final authService = context.read<AuthService>();
-    final backendApi = context.read<BackendApi>();
-    final strings = context.read<AppController>().strings;
-
-    setState(() {
-      _syncing = true;
-    });
-
-    try {
-      final bootstrap = await registryService.ensureBootstrapped(user);
-      final token = await authService.idToken();
-      await backendApi.registerDevice(
-        token: token,
-        userId: user.uid,
-        deviceId: bootstrap.deviceId,
-        platform: bootstrap.platform,
-        model: bootstrap.model,
-        osVersion: bootstrap.osVersion,
-        pushToken: bootstrap.pushToken,
-        publicKey: bootstrap.publicKey,
-      );
-      widget.onBootstrapChanged(bootstrap);
-      if (!mounted) {
-        return;
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            strings.pick(
-              "Device profile synced.",
-              "تمت مزامنة ملف الجهاز.",
-            ),
-          ),
-        ),
-      );
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _syncing = false;
-        });
-      }
-    }
-  }
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final strings = context.watch<AppController>().strings;
     final controller = context.watch<AppController>();
-    final user = context.watch<User?>();
-    final bootstrap = widget.bootstrap;
 
     return Scaffold(
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Text(strings.settings,
-                style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(user?.email ?? "--"),
-                    const SizedBox(height: 12),
-                    Text("${strings.deviceId}: ${bootstrap.deviceId}"),
-                    const SizedBox(height: 8),
-                    Text("${strings.model}: ${bootstrap.model}"),
-                    const SizedBox(height: 8),
-                    Text(
-                        "${strings.pushToken}: ${shortValue(bootstrap.pushToken)}"),
-                    const SizedBox(height: 8),
-                    Text("Public key: ${shortValue(bootstrap.publicKey)}"),
-                    const SizedBox(height: 8),
-                    Text("${bootstrap.platform} • ${bootstrap.osVersion}"),
-                  ],
-                ),
-              ),
+            Text(
+              strings.settings,
+              style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 16),
             Card(
@@ -159,57 +47,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 18),
-                    TextField(
-                      controller: _baseUrlController,
-                      decoration: InputDecoration(
-                        labelText: strings.backendBaseUrl,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: () => controller.setBaseUrl(
-                              _baseUrlController.text,
-                            ),
-                            child: Text(strings.pick("Save URL", "حفظ الرابط")),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: _syncing ? null : _syncDevice,
-                            child: Text(_syncing ? "..." : strings.syncDevice),
-                          ),
-                        ),
-                      ],
-                    ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-            if (bootstrap.notices.isNotEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(strings.notices),
-                      const SizedBox(height: 10),
-                      ...bootstrap.notices.map(
-                        (notice) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text("• $notice"),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
             const SizedBox(height: 16),
             Card(
               child: Column(
@@ -329,10 +170,12 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                   Text(strings.pick("Upcoming flows", "المهام القادمة")),
                   const SizedBox(height: 12),
                   Text(
-                      "• ${strings.backendTodo(strings.pick("Regenerate backup codes", "إعادة توليد الرموز"))}"),
+                    "• ${strings.backendTodo(strings.pick("Regenerate backup codes", "إعادة توليد الرموز"))}",
+                  ),
                   const SizedBox(height: 8),
                   Text(
-                      "• ${strings.backendTodo(strings.pick("Transfer to new phone", "نقل إلى هاتف جديد"))}"),
+                    "• ${strings.backendTodo(strings.pick("Transfer to new phone", "نقل إلى هاتف جديد"))}",
+                  ),
                 ],
               ),
             ),
