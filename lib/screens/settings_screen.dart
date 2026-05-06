@@ -2,7 +2,6 @@ import "package:flutter/material.dart";
 import "package:provider/provider.dart";
 
 import "../core/app_controller.dart";
-import "../models/app_models.dart";
 import "../services/auth_service.dart";
 import "../services/backend_api.dart";
 
@@ -91,8 +90,12 @@ class AccountSettingsScreen extends StatefulWidget {
 }
 
 class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
-  RecoveryBundle? _bundle;
-  bool _loading = false;
+  List<String>? _latestBackupCodes;
+  String? _latestRecoveryKey;
+
+  bool _initializing = false;
+  bool _regeneratingBackup = false;
+  bool _regeneratingRecoveryKey = false;
   String? _error;
 
   Future<void> _initRecovery() async {
@@ -100,7 +103,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     final backendApi = context.read<BackendApi>();
 
     setState(() {
-      _loading = true;
+      _initializing = true;
       _error = null;
     });
 
@@ -111,8 +114,15 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
         return;
       }
       setState(() {
-        _bundle = bundle;
+        _latestBackupCodes = bundle.backupCodes;
+        _latestRecoveryKey = bundle.recoveryKey;
       });
+      await _showSecretsDialog(
+        title: context.read<AppController>().strings.savedNow,
+        message: bundle.message,
+        backupCodes: bundle.backupCodes,
+        recoveryKey: bundle.recoveryKey,
+      );
     } catch (error) {
       if (!mounted) {
         return;
@@ -123,10 +133,178 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     } finally {
       if (mounted) {
         setState(() {
-          _loading = false;
+          _initializing = false;
         });
       }
     }
+  }
+
+  Future<bool> _confirmSecurityAction() async {
+    final strings = context.read<AppController>().strings;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(strings.securityActionConfirm),
+        content: Text(strings.securityActionWarning),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(strings.confirm),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
+  Future<void> _regenerateBackupCodes() async {
+    if (!await _confirmSecurityAction()) {
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+
+    final authService = context.read<AuthService>();
+    final backendApi = context.read<BackendApi>();
+    setState(() {
+      _regeneratingBackup = true;
+      _error = null;
+    });
+
+    try {
+      final token = await authService.idToken();
+      final result = await backendApi.regenerateBackupCodes(token);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _latestBackupCodes = result.backupCodes;
+      });
+      await _showSecretsDialog(
+        title: context.read<AppController>().strings.regenerateBackupCodes,
+        message: result.message,
+        backupCodes: result.backupCodes,
+      );
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error.toString();
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _regeneratingBackup = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _regenerateRecoveryKey() async {
+    if (!await _confirmSecurityAction()) {
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+
+    final authService = context.read<AuthService>();
+    final backendApi = context.read<BackendApi>();
+    setState(() {
+      _regeneratingRecoveryKey = true;
+      _error = null;
+    });
+
+    try {
+      final token = await authService.idToken();
+      final result = await backendApi.regenerateRecoveryKey(token);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _latestRecoveryKey = result.recoveryKey;
+      });
+      await _showSecretsDialog(
+        title: context.read<AppController>().strings.regenerateRecoveryKey,
+        message: result.message,
+        recoveryKey: result.recoveryKey,
+      );
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error.toString();
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _regeneratingRecoveryKey = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _showSecretsDialog({
+    required String title,
+    String? message,
+    List<String>? backupCodes,
+    String? recoveryKey,
+  }) async {
+    final strings = context.read<AppController>().strings;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (message != null && message.trim().isNotEmpty) ...[
+                Text(message.trim()),
+                const SizedBox(height: 12),
+              ],
+              Text(strings.copiedHint),
+              const SizedBox(height: 16),
+              if (backupCodes != null && backupCodes.isNotEmpty) ...[
+                Text(strings.backupCodes, style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 4),
+                Text(strings.backupCodesHelp),
+                const SizedBox(height: 8),
+                ...backupCodes.map(
+                  (code) => Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: SelectableText(code),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+              if (recoveryKey != null && recoveryKey.trim().isNotEmpty) ...[
+                Text(strings.recoveryKey, style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 4),
+                Text(strings.recoveryKeyHelp),
+                const SizedBox(height: 8),
+                SelectableText(recoveryKey.trim()),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(strings.doneSaved),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -145,16 +323,25 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(strings.backupCodes, style: theme.textTheme.titleLarge),
-                  const SizedBox(height: 8),
-                  Text(strings.recoveryNotReady),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: _loading ? null : _initRecovery,
-                      child: Text(_loading ? "..." : strings.initRecovery),
+                  Text(strings.recoveryCenter, style: theme.textTheme.titleLarge),
+                  const SizedBox(height: 10),
+                  Text(
+                    strings.pick(
+                      "These secrets are your fallback access if your main approval flow is unavailable.",
+                      "هذه الأسرار هي وسيلة الطوارئ إذا تعذر مسار الموافقة الأساسي.",
                     ),
+                  ),
+                  const SizedBox(height: 14),
+                  _SecretInfoTile(
+                    icon: Icons.password_rounded,
+                    title: strings.backupCodes,
+                    description: strings.backupCodesHelp,
+                  ),
+                  const SizedBox(height: 10),
+                  _SecretInfoTile(
+                    icon: Icons.vpn_key_rounded,
+                    title: strings.recoveryKey,
+                    description: strings.recoveryKeyHelp,
                   ),
                 ],
               ),
@@ -167,20 +354,44 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(strings.pick("Upcoming flows", "المهام القادمة")),
-                  const SizedBox(height: 12),
-                  Text(
-                    "• ${strings.backendTodo(strings.pick("Regenerate backup codes", "إعادة توليد الرموز"))}",
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: _initializing ? null : _initRecovery,
+                      icon: const Icon(Icons.security_rounded),
+                      label: Text(_initializing ? "..." : strings.initRecovery),
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "• ${strings.backendTodo(strings.pick("Transfer to new phone", "نقل إلى هاتف جديد"))}",
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _regeneratingBackup ? null : _regenerateBackupCodes,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: Text(
+                        _regeneratingBackup ? "..." : strings.regenerateBackupCodes,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed:
+                          _regeneratingRecoveryKey ? null : _regenerateRecoveryKey,
+                      icon: const Icon(Icons.restart_alt_rounded),
+                      label: Text(
+                        _regeneratingRecoveryKey
+                            ? "..."
+                            : strings.regenerateRecoveryKey,
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
           ),
-          if (_bundle != null) ...[
+          if (_latestBackupCodes != null || _latestRecoveryKey != null) ...[
             const SizedBox(height: 16),
             Card(
               child: Padding(
@@ -188,20 +399,30 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(strings.savedNow),
-                    const SizedBox(height: 12),
-                    Text(strings.backupCodes),
-                    const SizedBox(height: 8),
-                    ..._bundle!.backupCodes.map(
-                      (code) => Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: SelectableText(code),
+                    Text(
+                      strings.pick(
+                        "Latest generated in this session",
+                        "آخر قيم مولدة في هذه الجلسة",
                       ),
+                      style: theme.textTheme.titleMedium,
                     ),
-                    const SizedBox(height: 12),
-                    Text(strings.recoveryKey),
-                    const SizedBox(height: 8),
-                    SelectableText(_bundle!.recoveryKey),
+                    const SizedBox(height: 10),
+                    if (_latestBackupCodes != null) ...[
+                      Text(strings.backupCodes),
+                      const SizedBox(height: 6),
+                      ..._latestBackupCodes!.map(
+                        (code) => Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: SelectableText(code),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (_latestRecoveryKey != null) ...[
+                      Text(strings.recoveryKey),
+                      const SizedBox(height: 6),
+                      SelectableText(_latestRecoveryKey!),
+                    ],
                   ],
                 ),
               ),
@@ -221,3 +442,54 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     );
   }
 }
+
+class _SecretInfoTile extends StatelessWidget {
+  const _SecretInfoTile({
+    required this.icon,
+    required this.title,
+    required this.description,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(
+              alpha: 0.55,
+            ),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(icon, size: 22),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(description),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

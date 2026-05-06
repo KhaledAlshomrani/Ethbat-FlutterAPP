@@ -16,6 +16,10 @@ class LinkingScreen extends StatefulWidget {
 
 class _LinkingScreenState extends State<LinkingScreen> {
   final _codeController = TextEditingController();
+  final _scannerController = MobileScannerController(
+    formats: const [BarcodeFormat.qrCode],
+    detectionSpeed: DetectionSpeed.noDuplicates,
+  );
 
   bool _submitting = false;
   bool _scannerVisible = false;
@@ -25,11 +29,16 @@ class _LinkingScreenState extends State<LinkingScreen> {
 
   @override
   void dispose() {
+    _scannerController.dispose();
     _codeController.dispose();
     super.dispose();
   }
 
-  Future<void> _submit({String? sessionId, String? code6Digit}) async {
+  Future<void> _submit({
+    String? sessionId,
+    String? code6Digit,
+    bool fromScanner = false,
+  }) async {
     final authService = context.read<AuthService>();
     final backendApi = context.read<BackendApi>();
 
@@ -42,16 +51,19 @@ class _LinkingScreenState extends State<LinkingScreen> {
     try {
       final token = await authService.idToken();
       final result = await backendApi.completeEnrollment(
-            token: token,
-            sessionId: sessionId,
-            code6Digit: code6Digit,
-          );
+        token: token,
+        sessionId: sessionId,
+        code6Digit: code6Digit,
+      );
 
       if (!mounted) {
         return;
       }
       setState(() {
         _result = result;
+        if (fromScanner) {
+          _scannerVisible = false;
+        }
       });
     } catch (error) {
       if (!mounted) {
@@ -59,18 +71,47 @@ class _LinkingScreenState extends State<LinkingScreen> {
       }
       setState(() {
         _error = error.toString();
+        if (fromScanner) {
+          _scannerLocked = false;
+        }
       });
     } finally {
       if (mounted) {
         setState(() {
           _submitting = false;
-          _scannerLocked = false;
+          if (!fromScanner) {
+            _scannerLocked = false;
+          }
         });
       }
     }
   }
 
-  void _handleCapture(BarcodeCapture capture) {
+  Future<void> _toggleScanner() async {
+    if (_scannerVisible) {
+      try {
+        await _scannerController.stop();
+      } catch (_) {
+        // Ignore scanner stop errors and just hide the widget.
+      }
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _scannerVisible = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _error = null;
+      _result = null;
+      _scannerLocked = false;
+      _scannerVisible = true;
+    });
+  }
+
+  void _handleCapture(BarcodeCapture capture) async {
     if (_submitting || _scannerLocked) {
       return;
     }
@@ -85,8 +126,16 @@ class _LinkingScreenState extends State<LinkingScreen> {
       if (uri?.scheme == "ethbat" && uri?.host == "enroll") {
         final sessionId = uri?.queryParameters["session"];
         if (sessionId != null && sessionId.isNotEmpty) {
-          _scannerLocked = true;
-          _submit(sessionId: sessionId);
+          setState(() {
+            _scannerLocked = true;
+            _scannerVisible = false;
+          });
+          try {
+            await _scannerController.stop();
+          } catch (_) {
+            // Ignore scanner stop errors; submit can still continue.
+          }
+          await _submit(sessionId: sessionId, fromScanner: true);
           break;
         }
       }
@@ -99,12 +148,13 @@ class _LinkingScreenState extends State<LinkingScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
+      appBar: AppBar(
+        title: Text(strings.linkWebsite),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Text(strings.linkWebsite, style: theme.textTheme.headlineMedium),
-            const SizedBox(height: 16),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(18),
@@ -123,13 +173,7 @@ class _LinkingScreenState extends State<LinkingScreen> {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
-                        onPressed: _submitting
-                            ? null
-                            : () {
-                                setState(() {
-                                  _scannerVisible = !_scannerVisible;
-                                });
-                              },
+                        onPressed: _submitting ? null : _toggleScanner,
                         icon: const Icon(Icons.camera_alt_rounded),
                         label: Text(
                           _scannerVisible
@@ -144,7 +188,10 @@ class _LinkingScreenState extends State<LinkingScreen> {
                         borderRadius: BorderRadius.circular(24),
                         child: SizedBox(
                           height: 280,
-                          child: MobileScanner(onDetect: _handleCapture),
+                          child: MobileScanner(
+                            controller: _scannerController,
+                            onDetect: _handleCapture,
+                          ),
                         ),
                       ),
                     ],
@@ -159,7 +206,10 @@ class _LinkingScreenState extends State<LinkingScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(strings.use6DigitCode, style: theme.textTheme.titleLarge),
+                    Text(
+                      strings.use6DigitCode,
+                      style: theme.textTheme.titleLarge,
+                    ),
                     const SizedBox(height: 8),
                     TextField(
                       controller: _codeController,

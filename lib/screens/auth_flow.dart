@@ -2,6 +2,7 @@ import "package:flutter/material.dart";
 import "package:provider/provider.dart";
 
 import "../core/app_controller.dart";
+import "../core/app_theme.dart";
 import "../models/app_models.dart";
 import "../services/auth_service.dart";
 import "../services/backend_api.dart";
@@ -12,7 +13,8 @@ class WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final strings = context.watch<AppController>().strings;
+    final controller = context.watch<AppController>();
+    final strings = controller.strings;
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -22,83 +24,94 @@ class WelcomeScreen extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFFF4EADB),
-              Color(0xFFEAC8AA),
-              Color(0xFFD7B37B),
+              Color(0xFFE9F4FF),
+              Color(0xFFD9EFFF),
+              Color(0xFFDCF8FA),
             ],
           ),
         ),
         child: SafeArea(
-          child: Padding(
+          child: ListView(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Spacer(),
-                Text(
-                  strings.appTitle,
-                  style: theme.textTheme.headlineLarge?.copyWith(
-                    fontSize: 44,
+            children: [
+              Text(strings.language, style: theme.textTheme.bodySmall),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 10,
+                children: [
+                  ChoiceChip(
+                    label: Text(strings.english),
+                    selected: !controller.isArabic,
+                    onSelected: (_) => controller.setLocaleCode("en"),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  strings.tagline,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.78),
+                  ChoiceChip(
+                    label: Text(strings.arabic),
+                    selected: controller.isArabic,
+                    onSelected: (_) => controller.setLocaleCode("ar"),
                   ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                strings.appTitle,
+                style: theme.textTheme.headlineLarge?.copyWith(
+                  fontSize: 44,
                 ),
-                const SizedBox(height: 24),
-                const _FeatureStrip(
-                  icon: Icons.bolt_rounded,
-                  title: "Live push fallback polling",
-                  subtitle:
-                      "Stays useful while backend notifications are being finished.",
+              ),
+              const SizedBox(height: 12),
+              Text(
+                strings.tagline,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: AppTheme.brandBlue.withValues(alpha: 0.9),
                 ),
-                const SizedBox(height: 14),
-                const _FeatureStrip(
-                  icon: Icons.fingerprint_rounded,
-                  title: "Biometric approval",
-                  subtitle:
-                      "Every approve or deny action is gated through device biometrics.",
+              ),
+              const SizedBox(height: 24),
+              _FeatureStrip(
+                icon: Icons.bolt_rounded,
+                title: strings.welcomeAlertsTitle,
+                subtitle: strings.welcomeAlertsSubtitle,
+              ),
+              const SizedBox(height: 14),
+              _FeatureStrip(
+                icon: Icons.fingerprint_rounded,
+                title: strings.welcomeBiometricTitle,
+                subtitle: strings.welcomeBiometricSubtitle,
+              ),
+              const SizedBox(height: 14),
+              _FeatureStrip(
+                icon: Icons.qr_code_scanner_rounded,
+                title: strings.welcomeQrTitle,
+                subtitle: strings.welcomeQrSubtitle,
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LoginScreen(),
+                      ),
+                    );
+                  },
+                  child: Text(strings.login),
                 ),
-                const SizedBox(height: 14),
-                const _FeatureStrip(
-                  icon: Icons.qr_code_scanner_rounded,
-                  title: "QR and code linking",
-                  subtitle:
-                      "Connect a website by scanning or typing the 6-digit fallback code.",
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const RegisterScreen(),
+                      ),
+                    );
+                  },
+                  child: Text(strings.register),
                 ),
-                const Spacer(),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const LoginScreen(),
-                        ),
-                      );
-                    },
-                    child: Text(strings.login),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const RegisterScreen(),
-                        ),
-                      );
-                    },
-                    child: Text(strings.register),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -462,14 +475,17 @@ class _FeatureStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.84),
+        color: Colors.white.withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: AppTheme.brandBlue.withValues(alpha: 0.12),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Row(
           children: [
-            Icon(icon, size: 28),
+            Icon(icon, size: 28, color: AppTheme.brandNavy),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -529,9 +545,21 @@ class _RecoveryBundleDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            Text(
+              strings.pick(
+                "These recovery secrets protect your account if your normal approve flow is unavailable.",
+                "هذه أسرار الاسترداد تحمي حسابك إذا تعذر مسار الموافقة المعتاد.",
+              ),
+            ),
+            const SizedBox(height: 12),
             Text(strings.copiedHint),
             const SizedBox(height: 16),
-            Text(strings.backupCodes),
+            Text(
+              strings.backupCodes,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(strings.backupCodesHelp),
             const SizedBox(height: 8),
             ...bundle.backupCodes.map(
               (code) => Padding(
@@ -539,8 +567,13 @@ class _RecoveryBundleDialog extends StatelessWidget {
                 child: SelectableText(code),
               ),
             ),
-            const SizedBox(height: 12),
-            Text(strings.recoveryKey),
+            const SizedBox(height: 14),
+            Text(
+              strings.recoveryKey,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(strings.recoveryKeyHelp),
             const SizedBox(height: 8),
             SelectableText(bundle.recoveryKey),
           ],
@@ -549,7 +582,7 @@ class _RecoveryBundleDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(strings.pick("I saved them", "تم الحفظ")),
+          child: Text(strings.doneSaved),
         ),
       ],
     );

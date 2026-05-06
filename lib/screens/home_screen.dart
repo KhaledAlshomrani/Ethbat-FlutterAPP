@@ -78,6 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       setState(() {
         _recent = recent;
+        _error = null;
         if (firstPage != null) {
           _history = firstPage.items;
           _hasMore = firstPage.hasMore;
@@ -229,14 +230,18 @@ class _HomeScreenState extends State<HomeScreen> {
                                 strings.originCountry(pending!.originCountry!),
                               ),
                             ),
-                          if ((pending?.riskLevel ?? 0) > 0)
-                            Chip(
-                              label: Text(
-                                strings.riskLevel(pending!.riskLevel!),
-                              ),
-                            ),
                         ],
                       ),
+                      if (pending?.hasCountryUnknownRisk == true) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          strings.differentCountryWarning,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.error,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       Row(
                         children: [
@@ -288,27 +293,38 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: CircularProgressIndicator(),
                   ),
                 )
-              else if (_error != null)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Text(_error!),
+              else ...[
+                if (_error != null)
+                  Card(
+                    color: theme.colorScheme.errorContainer.withValues(alpha: 0.35),
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Text(
+                        _history.isEmpty
+                            ? strings.activityRefreshFailed
+                            : strings.activityRefreshStale,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.error,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ),
-                )
-              else if (_history.isEmpty)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Text(strings.noActivity),
+                if (_history.isEmpty && _error == null)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Text(strings.noActivity),
+                    ),
+                  )
+                else
+                  ..._history.map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _ActivityCard(item: item),
+                    ),
                   ),
-                )
-              else
-                ..._history.map(
-                  (item) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _ActivityCard(item: item),
-                  ),
-                ),
+              ],
               if (_hasMore)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -373,10 +389,14 @@ class _ActivityCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(strings.originCountry(item.originCountry!)),
             ],
-            if ((item.riskLevel ?? 0) > 1 || (item.riskReason ?? "none") != "none") ...[
+            if (item.hasCountryUnknownRisk) ...[
               const SizedBox(height: 8),
               Text(
-                "${strings.riskLevel(item.riskLevel ?? 0)} • ${item.riskReason}",
+                strings.differentCountryWarning,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ],
@@ -491,14 +511,15 @@ class _ChallengeDecisionSheetState extends State<ChallengeDecisionSheet> {
           const SizedBox(height: 12),
           if (widget.challenge.originCountry != null)
             Text(strings.originCountry(widget.challenge.originCountry!)),
-          if (widget.challenge.riskLevel != null) ...[
+          if (widget.challenge.hasCountryUnknownRisk) ...[
             const SizedBox(height: 6),
-            Text(strings.riskLevel(widget.challenge.riskLevel!)),
-          ],
-          if ((widget.challenge.riskReason ?? "").isNotEmpty &&
-              widget.challenge.riskReason != "none") ...[
-            const SizedBox(height: 6),
-            Text(widget.challenge.riskReason!),
+            Text(
+              strings.differentCountryWarning,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.error,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ],
           const SizedBox(height: 18),
           if (_error != null)

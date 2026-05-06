@@ -2,21 +2,22 @@ import "package:flutter/material.dart";
 import "package:google_fonts/google_fonts.dart";
 
 class AppTheme {
-  static ThemeData build(bool isArabic) {
-    const background = Color(0xFFF4EADB);
-    const surface = Color(0xFFFFFBF5);
-    const primary = Color(0xFF0F3D3E);
-    const secondary = Color(0xFFC05A3F);
-    const tertiary = Color(0xFFDEA93A);
-    const text = Color(0xFF1A1A1A);
-    const muted = Color(0xFF72685C);
+  static const Color brandNavy = Color(0xFF123D78);
+  static const Color brandBlue = Color(0xFF185EA0);
+  static const Color brandTeal = Color(0xFF12AFC0);
+  static const Color background = Color(0xFFF1F7FC);
+  static const Color surface = Colors.white;
+  static const Color surfaceSoft = Color(0xFFE8F2FB);
+  static const Color text = Color(0xFF102B4E);
+  static const Color muted = Color(0xFF5D7694);
 
+  static ThemeData build(bool isArabic) {
     final scheme = ColorScheme.fromSeed(
-      seedColor: primary,
+      seedColor: brandNavy,
       brightness: Brightness.light,
-      primary: primary,
-      secondary: secondary,
-      tertiary: tertiary,
+      primary: brandNavy,
+      secondary: brandTeal,
+      tertiary: brandBlue,
       surface: surface,
     );
 
@@ -76,16 +77,16 @@ class AppTheme {
       ),
       chipTheme: base.chipTheme.copyWith(
         side: BorderSide.none,
-        selectedColor: secondary.withValues(alpha: 0.16),
+        selectedColor: brandTeal.withValues(alpha: 0.16),
         backgroundColor: Colors.white,
         labelStyle: textTheme.bodySmall?.copyWith(
           fontWeight: FontWeight.w700,
-          color: primary,
+          color: brandNavy,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: surfaceSoft,
         hintStyle: textTheme.bodyMedium?.copyWith(color: muted),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 18,
@@ -101,13 +102,13 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(20),
-          borderSide: const BorderSide(color: secondary, width: 1.5),
+          borderSide: const BorderSide(color: brandTeal, width: 1.5),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           elevation: 0,
-          backgroundColor: primary,
+          backgroundColor: brandNavy,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           textStyle: textTheme.bodyLarge?.copyWith(
@@ -121,8 +122,8 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: primary,
-          side: BorderSide(color: primary.withValues(alpha: 0.18)),
+          foregroundColor: brandNavy,
+          side: BorderSide(color: brandBlue.withValues(alpha: 0.22)),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           textStyle: textTheme.bodyLarge?.copyWith(
             fontWeight: FontWeight.w700,
@@ -135,7 +136,7 @@ class AppTheme {
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         elevation: 0,
         backgroundColor: surface,
-        selectedItemColor: primary,
+        selectedItemColor: brandNavy,
         unselectedItemColor: muted,
         type: BottomNavigationBarType.fixed,
         selectedLabelStyle: textTheme.bodySmall?.copyWith(

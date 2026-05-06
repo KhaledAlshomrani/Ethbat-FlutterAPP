@@ -1,0 +1,1108 @@
+
+
+===== PAGE 1 =====
+ 
+ 
+King AbdulAziz University 
+Faculty of Computing & Information Technology 
+Computer Science Department 
+CPCS-498 
+ 
+ 
+Project: Ethbat (إِثْبَات) - 
+ Tap to approve authenticator 
+Final Report 
+ 
+ 
+ 
+Section: C04 
+Supervisor:  Dr. Ahmad Hariri 
+ 
+Members ID 
+Khalid Waleed Alshomrani 2239006 
+Omar Sheraz Alaghamdi 2242821 
+Abdullah Abdurahman Alhowaish 2236013 
+ 
+ 
+ 
+ 
+ 
+ 
+
+
+===== PAGE 2 =====
+2 
+ 
+ 
+Table of contents 
+ 
+Abstract ........................................................................................................................ 2 
+Project Overview ......................................................................................................... 3 
+Problem Definition & Scope ....................................................................................... 4 
+Minimal system description ........................................................................................ 5 
+Changes Since Proposal .............................................................................................. 6 
+Research methods ........................................................................................................ 7 
+Functional & Non-functional Requirements ........................................................... 10 
+Data Requirements .................................................................................................... 12 
+System Design and Analysis Diagrams .................................................................... 14 
+Activities to Deliver the Project in the next Semester ............................................ 21 
+Main Skills Required ................................................................................................. 22 
+Skills to Be Developed ............................................................................................... 23 
+Tools & Resources: .................................................................................................... 26 
+Future Work: ............................................................................................................. 26 
+References: ................................................................................................................. 27 
+ 
+ 
+ 
+ 
+ 
+Abstract 
+Ethbat replaces slow and phishable SMS OTP with a fast tap -to-approve flow 
+on Android. Each login creates a short -lived server challenge; the server runs risk 
+checks (e.g., country change, attempt velocity) and pushes a prompt to the user’s phone. 
+After biometrics, the app sends a digitally -signed approve/deny decision (private key 
+in Android Keystore); the server verifies with the stored public key, enforces TTL, and 
+returns status to the website. MVP is Android -first, bilingual (English/Arabic), and 
+server-mediated. 
+ 
+ 
+ 
+
+===== PAGE 3 =====
+3 
+ 
+Project Overview 
+ 
+• Aims:  
+ 
+1. Deliver a Flutter-based authenticator app that replaces SMS OTP codes and 
+code-based authenticator apps with a secure “Approve / Deny” action for 
+logins and sensitive actions.  
+ 
+2. Speed up the approval process from up to 60 seconds to less than 5 seconds. 
+ 
+3. Implement a short-lived challenge (TTL) for each login request to prevent 
+replay and require timely action. 
+ 
+4. Gate every approval with device biometrics (fingerprint / face unlock on 
+supported devices) to ensure the real user is present 
+ 
+5. Provide simple enrollment and recovery (QR/short code linking, backup 
+codes, recovery key) so users can link a new phone if needed.  
+ 
+6. Prevent attacks with built-in checks: device-bound signed approvals, short 
+expiry (TTL), rate-limiting, optional number matching, and a simple country-
+change warning that adds an extra check for unusual locations. 
+ 
+7. Build a small web app page to test the authenticator, where a user triggers a 
+login request and confirms approval end-to-end.  
+ 
+ 
+ 
+ 
+ 
+• Tangible deliverables: 
+ 
+1. Secure Flutter Android application (can be modified for IOS) with biometric 
+gated push approval. 
+2. Testing web page to initiate and observe approvals. 
+3. API for websites to integrate the authenticator (enroll, start challenge, check 
+status, approve). 
+4. Documentation: 
+• Requirements (functional & non-functional) and challenge/TTL spec. 
+• Enrollment & recovery procedures. 
+• Risk-based rules (country-change warning, rate limits). 
+ 
+ 
+ 
+ 
+ 
+
+===== PAGE 4 =====
+4 
+ 
+Problem Definition & Scope 
+ 
+The problem: 
+Many services still rely on SMS OTP or code -based authenticator apps. These 
+approaches are slow; users wait for codes and type them manually (some might even 
+change every 30 seconds), phishable, users can be tricked into sharing codes and 
+vulnerable to SIM-swap, attackers hijack a phone number to receive OTPs. 
+Suggested solution: 
+Replace codes with a tap to approve mobile application. Each login attempt 
+creates a short -lived challenge (TTL ~60 -120s). The phone receives a push, the user 
+unlocks with biometrics. 
+ 
+Target users: 
+• End users: people logging into websites/apps who want a faster, safer 
+alternative to authentication codes. 
+• Integrators: Websites (ex. University sites, GitHub, Amazon) , applications 
+(ex. Food delivery, shopping apps, social media apps) and other student 
+projects. 
+ 
+In scope: 
+1. Flutter-based authenticator app that sends push approvals/denials protected 
+by the device’s biometrics. 
+2. simple enrollment and recovery. 
+3. short-lived challenges (TTL) per login attempt. 
+4. protection system that notifies the user of login requests outside of his 
+location. 
+5. API for websites/mobile applications. 
+6. testing web page to trigger and observe approvals. 
+ 
+Out of scope: 
+1. IOS version, Flutter supports both Android and IOS, but IOS policies make 
+testing applications complicated for students; we will test on android now and 
+keep it IOS-ready design. 
+2. Third-party OTP channels (SMS/email OTP, voice calls), we’re explicitly 
+replacing codes; adding them reintroduces the very risks we’re solving. 
+3. Offline Authentication system, our app requires access to the internet to 
+receive requests. 
+ 
+
+===== PAGE 5 =====
+5 
+ 
+Minimal system description: 
+ 
+For users:  
+ 
+1. User enrollment:  
+• Download the app.  
+• Create an account.  
+• Link the account with websites/ applications via QR, short code or a link. 
+ 
+2. Login attempt:  
+• Website asks the API to create a challenge (includes TTL and country 
+code from IP). 
+  
+3. Push & approve:  
+• App gets a push.  
+• User passes biometrics.  
+• Taps Approve/Deny.  
+• Warning pop up if the login attempt was made from a country outside the 
+user’s region.  
+ 
+4. Verify & finish:  
+• App sends a signed result for that challenge.  
+• Server validates (one time use, within TTL, proper device) and returns 
+status to the website.  
+ 
+5. Recovery & Phone transfer:  
+• User keeps a recovery key to link a new phone if the old one is lost.  
+• User scans a QR code with his new phone from the old phone to replace 
+the device.  
+ 
+ 
+For websites/applications: 
+  
+1. Enrollment:  
+• Website/application apply to use the authenticator using our website.  
+• Website/application receives ID for their website to use to communicate 
+with our app. 
+  
+2. Activating the authenticator on the website/application:  
+• Website/application adds our API to their login page  
+• Link the Website/application ID with the API. 
+
+===== PAGE 6 =====
+6 
+ 
+Changes Since Proposal 
+ 
+• Application name :   
+We have selected a provisional app name for our application, Ethbat   (إِثْبَات-  
+This name may be changed later based on feedback or availability. 
+ 
+• Adding Arabic language :   
+At first, we thought having English language only was enough, but, we have 
+decided to add an Arabic language too. Having an Arabic language will support 
+us grow the application in our region. 
+ 
+• One active device per account policy :   
+We have decided to have only one active device per account. The database will 
+support multiple devices per user if we later decided to allow more than one 
+device. We have done this to reduce the complexity of designing the application 
+and to make it simpler. 
+ 
+• Adding Asymmetric encryption :   
+All data transfer between the application and our server will be encrypted with 
+a public key stored in our database and a private key stored in the user’s device. 
+We did this change to improve the security of our app and not rely on only 
+HTTPS and other public transfer protocols  . 
+ 
+• Suspicious activities warnings :   
+Our application will only notify the user of any suspicious activity, such as a 
+login attempt from a different country but it will not block the activity. The 
+purpose of the application is to confirm the identity of the user and give them a 
+warning if one exists, the user can ignore the warning and approve anyway. We 
+have decided to go with this path because some users might be using VPN to 
+hide their location, and others might want to give access to their account to other 
+people. 
+ 
+ 
+
+===== PAGE 7 =====
+7 
+ 
+Research methods 
+Two approaches were used to collect information for this project: online 
+research and a user feedback survey. Each provided valuable input from different 
+perspectives that together guided the project’s direction. 
+ 
+• Online Research 
+The first approach involved studying reliable academic and technical 
+resources such as IEEE papers and Google Scholar articles about passwordless 
+authentication and biometric login systems. This helped in understanding how 
+secure login mechanisms work, inc luding encryption, challenge –response 
+verification, and the use of device based authentication. 
+ 
+1.Passwordless Authentication  
+As people depend more on online services, normal password logins are 
+becoming weaker because they can be easily attacked through phishing or password 
+guessing. To fix this, many studies now focus on passwordless authentication, where 
+users log in using bio metrics, security keys, or tokens instead of typing passwords. A 
+recent review by Yusop, Kamarudin, Suhaimi, and Hasan (2025) explains how these 
+new methods improve both security and user experience, especially when using 
+frameworks like FIDO2, which rely on public-key encryption. The paper also mentions 
+some challenges such as usability, cost, and scalability, and suggests future 
+improvements like AI-based adaptive systems. These ideas support our project’s goal 
+of removing passwords completely and using b iometric and short -lived approvals to 
+make login faster and safer for users.[1]  
+ 
+ 
+ 
+ 
+2. Push-Based Two-Factor Authentication (2FA)  
+Push-based two -factor authentication (2FA) is a modern and widely used 
+approach that replaces traditional code -based methods with quick and secure mobile 
+notifications. According to Mahdad, Jubur, and Saxena (2023), notification -based 
+authentication has gained strong popularity because of its simplicity, convenience, and 
+ease of deployment in organizations. The method allows users to confirm their identity 
+by interacting directly with a secure push notification on their smartphone instead of 
+typing password s or one -time codes. Their study describes how this form of 
+authentication is also being adopted in passwordless systems and integrated with 
+biometric factors, offering a smoother login experience while reducing the cognitive 
+effort required from users. Th e authors highlight that push -based methods provide a 
+clear usability advantage and are already trusted by many institutions for protecting 
+online accounts. Building on these findings, our project adopts the same push -based 
+“tap-to-approve” approach and en hances it with biometric verification, short -lived 
+time-to-live (TTL) approvals, and location -based warnings to deliver a fast, practical, 
+and secure authentication system suitable for modern applications.[2]  
+
+===== PAGE 8 =====
+8 
+ 
+ 
+3. Biometric Verification  
+Biometric verification plays a major role in modern authentication systems, 
+especially in mobile environments where users seek both convenience and strong 
+security. According to Abu Al-Haija and Al-Salameen (2024), biometric systems such 
+as fingerprint and  facial recognition have become key components in verifying user 
+identity because they ensure that the person approving access is the actual account 
+owner. Their study emphasizes that accurate data collection and reliable image 
+processing are essential for  improving the performance of biometric systems, 
+particularly under varying lighting and environmental conditions. The authors also 
+highlight that combining biometric methods with behavioral analysis helps prevent 
+unauthorized access and enhances trust in mobile authentication. These insights directly 
+support our project approach, which integrates biometric verification as an extra 
+approval step before any authentication is accepted. By requiring a fingerprint or face 
+scan before the user can tap “Approve,” our system ensures real user presence, reduces 
+accidental approvals, and strengthens overall mobile security.[3]  
+ 
+ 
+ 
+4. Phishing-Resistant Login Systems  
+Phishing-resistant authentication aims to stop attackers from stealing credentials 
+or tricking users into approving fake logins. Instead of relying on passwords or one -
+time codes, modern systems use cryptographic keys and trusted devices to verify the 
+real user directly. According to Luckett (2022), phishing -resistant approaches such as 
+FIDO2 and WebAuthn are becoming the new standard for secure login because they 
+remove the need to type passwords and are bound to specific websites, making them 
+immune to fa ke login pages. The paper reviews how major companies and 
+organizations are moving toward passwordless systems that combine hardware -bound 
+credentials, biometrics, and strong encryption to protect user identity. These findings 
+support our project’s direction, which follows the same goal of creating a passwordless, 
+phishing-resistant authentication system. Our Tap -to-Approve Authenticator uses 
+biometric verification, device -bound approvals, and short -lived challenges (TTL) to 
+ensure that each login request i s real, time-limited, and can only be confirmed by the 
+rightful user on their registered device.[4]  
+ 
+ 
+• Strengths:  
+o Provided trusted, research-based technical knowledge. 
+o Helped establish clear standards and security models for 
+implementation. 
+o Offered insight into current global trends and proven authentication 
+frameworks. 
+• Weaknesses: 
+o Did not reflect real user opinions or local adoption concerns. 
+o  Some information was too advanced for the project’s current scope. 
+
+===== PAGE 9 =====
+9 
+ 
+2. User Feedback Survey 
+The second approach gathered opinions directly from users through a short survey. 
+It aimed to understand users’ needs and preferences regarding current verification 
+methods and to identify what improvements they expect in future authentication 
+systems. 
+ 
+The main findings were: 
+• Around 70 % of users find entering verification codes annoying. 
+• Over 90 % dislike switching between apps or waiting for codes. 
+• About 60 % said they would prefer a push-based biometric method instead. 
+• Most respondents accepted using fingerprint or face ID for approving logins. 
+Overall, the survey helped ensure that the project was based on real user needs rather 
+than only theoretical research. 
+ 
+ 
+• Strengths: 
+o Gave direct insight into user expectations and frustrations. 
+o  Highlighted usability priorities such as simplicity and speed. 
+o  Supported design decisions with real-world feedback. 
+• Weaknesses: 
+o Limited sample size. 
+o Feedback was subjective and not deeply technical. 
+ 
+ 
+ 
+Comparison between the two methods  
+• The online research offered technical and theoretical strength, ensuring that the 
+project followed secure and modern authentication practices. 
+• The survey identified users’ main preferences and difficulties, guiding the 
+system’s design to be more intuitive, efficient, and aligned with their actual 
+needs. 
+Both methods complemented each other. The research provided the secure foundation, 
+while the survey offered real-world feedback that improved the system’s design focus. 
+Together, they ensured that the system design is both technically sound and user -
+friendly. 
+
+===== PAGE 10 =====
+10 
+ 
+Functional & Non-functional Requirements 
+ 
+Functional: 
+1. User enrollment:  
+• User creates an account in the application. 
+• Link account to a website using QR code or short number code 
+• The server stores the device serial number and confirms that the account is 
+linked to a device. 
+2. Website enrollment: 
+• Apply for the use of our authentication app from our authenticator website. 
+• Apply the authenticator API to their website. 
+• Constant communication with the API in the login request period. 
+3. Start login challenge:  
+• Website calls our server to create a challenge for the user. 
+• The server creates a challenge with a TTL(~120s) and sends the challenge 
+to the user with pending status. 
+4. Push notification:  
+• Sever sends a notification to the user’s registered device. 
+5. Biometric + Approve/Deny:  
+• App shows pending screen with a message about the request. 
+• User taps Approve or Deny. 
+• User passes the biometric (Fingerprint/ FaceID). 
+6. Result submission:  
+• App sends signed decision (Approve or Deny) with other information. 
+• Server validates single use, not expired, correct device SN and updates 
+status. 
+• Server sends finial decision to the website. 
+7. Website status:  
+• Website checks challenge status (approved, denied, expired) using the API. 
+• Website terminates login request if no result from API after specified time. 
+8. Recovery: 
+• One-time use backup codes if user’s device is not available  
+• Recovery code to link a new phone if old phone is lost. 
+• QR code in the app to switch to new phone if old phone is available. 
+9. Basic errors pop-ups: 
+• Simple messages for expired, already used, network connection, biometric 
+failure. 
+10. Testing page: 
+• Simple page to test the application functionality. 
+ 
+ 
+ 
+
+===== PAGE 11 =====
+11 
+ 
+Non-functional: 
+ 
+1. Performance:  
+• Approval time less than 7 seconds with an average approval less than 5 
+seconds 
+2. Security: 
+• All communications (API to server/ server to app) should be encrypted. 
+• Each account can be linked to one or two devices at most. 
+• Maximum of 5 challenges in every 10 minutes. 
+• Logs stored in the server for Challenges ids, timestamps and final status. 
+3. Reliability: 
+• one challenge and can’t be used more than one time. 
+• expired challenges will be automatically rejected. 
+• Application should be available 24/7. 
+• Application should send notifications. 
+4. Usability: 
+• User-friendly interface with clear Approve/Deny buttons, linked websites/ 
+other apps. 
+• Application language will be English (with future proof to add more 
+languages in the future. 
+5. Compatibility:  
+• The application should work on any android device with up-to-date security 
+updates and supports fingerprint biometric ( FaceID for iPhone on IOS 
+version). 
+6. Online requirements: 
+• the app needs internet to receive requests and send approvements (the app 
+will not work without internet). 
+• User’s device must have internet to approve/deny requests. 
+ 
+ 
+ 
+ 
+
+===== PAGE 12 =====
+12 
+ 
+Data Requirements 
+Core entities and fields: 
+1. Users: 
+• User_id (unique, PK).  
+• Username (VARCHAR, unique).  
+• Email (VARCHAR, unique).  
+• First_name (VARCHAR, NOT NULL) and last_name (VARCHAR, NOT 
+NULL).  
+• Home_country (CHAR(2) , NOT NULL), user’s home country, 
+• Last_known_country (CHAR(2)), user;s last known country, 
+• Created_at (TIMESTAMPTZ, NOT NULL), account creation time.  
+• Last_login_at (TIMESTAMPTZ), last app login time. 
+• Is_active ( BOOLEAN, default TRUE), False if the account has been 
+disabled. 
+2. Integrators: 
+• Integrator_id (unique, PK).  
+•  Name (VARCHAR, NOT NULL).  
+• Api_key (VARCHAR, Unique, NOT NULL), for server-to-server calls.  
+• Created_at (TIMESTAMPTZ, NOT NULL).  
+• Is_active (BOOLEAN, default true), False if the integrator has 
+temporarily/permanently disabled the authenticator. 
+3. Devices: 
+• Device_id (unique, PK).  
+• User_id (FK from Users, NOT NULL).  
+• Public_key (VARCHAR, NOT NULL).  
+• Push_token (VARCHAR, NOT NULL) for notifications push. 
+•  Platform (VARCHAR), for now it will be always android but later we will 
+add IOS and HarmonyOS.  
+• Model (VARCHAR). 
+• Os_version (VARCHAR). 
+• Created_at (TIMESTAMPTZ, NOT NULL). 
+•  Last_seen_at (TIMESTAMPTZ).  
+•  Is_active (BOOLEAN, default TRUE). 
+4. User-integrator link: 
+• Link_id (unique, PK). 
+• User_id (FK from Users, NOT NULL). 
+• Integrator_id (FK from Integrators, NOT NULL). 
+• Created_at (TIMESTAMPTZ, NOT NULL). 
+• Last_used_at (TIMESTAMPTZ). 
+• Is_active (BOOLEAN, default TRUE). 
+
+===== PAGE 13 =====
+13 
+ 
+5. Challenges: 
+• Challenge_id (unique, PK). 
+• Link_id (FK from User-integrator link). 
+• Device_id_target (FK from devices, optional). 
+• Created_at (TIMESTAMPTZ, NOT NULL). 
+• Expires_at (TIMESTAMPTZ, NOT NULL), expires after 120 seconds of 
+challenge creation.  
+• Status (VARCHAR, NOT NULL), the current status of the challenge ( 
+pending, approved, denied, expired). 
+• Origin_ip (VARCHAR), user’s IP observed by the integrator. 
+• Origin_country (CHAR(2)), derived from origin_ip.  
+• Risk_level (INT, default 1), 1 = normal, 2 = suspicious. 
+•  Risk_reason (VARCHAR), short label for the risk reason like “ 
+different_country”.  
+• Decision_at (TIMESTAMPTZ), when the status changes from pending. 
+6. Backup codes: 
+• Backup_code_id (unique, PK).  
+• User_id (FK from Users, NOT NULL). 
+• Code_hash (VARCHAR, NOT NULL), the code is stored in a hash format 
+to protect users from any attacks on the database. 
+• Created_at (TIMESTAMPTZ, NOT NULL). 
+• Used_at (TIMESTAMPTZ). 
+• Is_active (BOOLEAN,default TRUE), FALSE if the code has been used or 
+disabled by the user. 
+7. Recovery keys: 
+• User_id (FK from Users). 
+• Recovery_key_hash (VARCHAR, NOT NULL), the recovery key is 
+stored in a hash format to protect users from any attacks on the database. 
+• Created_at (TIMESTAMPTZ, NOT NULL). 
+• Used_at ( TIMESTAMPTZ). 
+• Is_active ( BOOLEAN, default TRUE). 
+Constraints: 
+1. Uniqueness: 
+uesrs.username, users.email, integrators.api_key, devices.device_id, 
+devices.public_key, users_integrator_link.link_id. 
+2. Foreign keys: 
+devices.user_id → users.user_id. 
+ user_integrator_links.user_id → users.user_id. 
+ user_integrator_links.integrator_id → integrators.integrator_id. 
+ challenges.link_id → user_integrator_links.link_id. 
+ challenges.device_id_target → devices.device_id. 
+ backup_codes.user_id → users.user_id. 
+ recovery_keys.user_id → users.user_id. 
+
+===== PAGE 14 =====
+14 
+ 
+System Design and Analysis Diagrams 
+ 
+Login Process: 
+ 
+This flowchart shows the 
+process of logging in. The 
+website will ask our server to 
+start a challenge for the login 
+request, and the server will run 
+risk checks (such as comparing 
+the user’s home country and 
+the request country), then the 
+server creates the challenge and 
+sends push it to the user’s 
+registered device with any 
+suspicious activity. On the 
+phone, the user opens the app 
+with his biometric (fingerprint 
+or faceID) and sees either a 
+warning of the request screen 
+or a normal request with the 
+request information, either 
+way, the user can taps Approve 
+or Deny, then the app signs that 
+decision with the device private 
+key (stored in android 
+keystore) and sends it to the 
+server. The server verifies the 
+signature with the stored public 
+key and confirms that  the 
+challenge has not been expired, 
+and finalizes the status as 
+approved, denied or expired. 
+Finally, the website polls the 
+status and either logs the user in 
+or show’s a denial message or 
+asks them to retry again by 
+making a new request. 
+ 
+ 
+ 
+
+
+===== PAGE 15 =====
+15 
+ 
+ Enrollment: 
+ 
+This flowchart shows how a user links their 
+account to a website/application. The 
+website first asks our server to create an 
+enrollment session, and the server creates 
+the QR code and a short code and sends it 
+back to the website, then the website 
+displays them. Then the user opens his app 
+and chooses Link account and either scans 
+the QR or types the code. The server 
+validates that the session exists and didn’t 
+expire. The app sends its device ID and the 
+current push token. Using the device ID, the 
+server creates a user – integrator link, and 
+updates the push token if it changed. The 
+server marks the session completed, the app 
+shows Linked successfully, and the website 
+polls the session status until it sees 
+completion or expiry. 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+
+===== PAGE 16 =====
+16 
+ 
+Use Case diagram: 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+This use case diagram illustrates how the Authenticator App interacts with two main 
+actors, the User and an external Website/Service, to manage secure authentication and 
+authorization processes. 
+ 
+Actors: 
+1. User – Represents an end -user who manages login, linking new websites, 
+approving or denying login requests, and receiving notifications. 
+2. Website/Service – Represents third -party systems or applications that send 
+login requests and depend on the authenticator for secure validation. 
+ 
+Main Use Cases: 
+• Create Account  – The user registers for the authenticator app to begin using its 
+services. 
+• Login – Allows the user to access their account; this process includes confirming login 
+via biometrics for added security. 
+• Confirm Login via Biometric  – Enhances security by validating the user's identity 
+with biometric verification. 
+• Recovery – Provides account recovery options if the user loses access or credentials. 
+• User Dashboard – The main interface where the user manages connected services, 
+notifications, and login requests. 
+• Approve/Deny – The user can approve or reject authentication requests sent by linked 
+websites. 
+• Link New Website  – Enables the user to connect a new website or service to the 
+authenticator. 
+• Notifications – Handles updates such as pending login requests or security alerts. 
+• Request Manager – Manages authentication requests from external services. 
+
+
+===== PAGE 17 =====
+17 
+ 
+• Validate Request – Ensures that incoming requests are legitimate before processing. 
+• Login Challenge TTL (Time-To-Live) – Adds a time constraint for login challenges 
+to enhance security. 
+• Sign-In Records – Logs and stores details of user authentication events for auditing or 
+tracking purposes. 
+• Create API – Provides API endpoints that allow third-party services to integrate with 
+the authenticator system. 
+• Push Notification – Sends real-time notifications to the user for login approvals or 
+system updates. 
+• Services – Represents the external systems integrated with the authenticator through 
+the API. 
+• Apply – Used by external services to initiate authentication via the API. 
+ 
+ 
+ 
+Relationships: 
+• Include Relationships (<<include>>) 
+o Login includes Confirm Login via Biometric for added verification. 
+o Request Manager includes Validate Request to check legitimacy. 
+o Sign-In Records includes Request Manager for request handling. 
+o Create API includes Push Notification to alert users. 
+• Extend Relationships (<<extend>>) 
+o User Dashboard extends Approve/Deny, Link New Website, and Notifications 
+as optional interactions. 
+o Sign-In Records extends Services to provide authentication history. 
+o Services extends Apply when an external system uses the authenticator. 
+o Link New Website  extends Login Challenge TTL  when time -limited 
+authentication is needed. 
+ 
+The Authenticator App acts as a secure intermediary between users and external 
+websites/services. When a website sends a login request, it’s handled by the Request 
+Manager, validated, and recorded in Sign -In Records. The user is notified via a Push 
+Notification to approve or deny access. Every action is logged and visible through the 
+User Dashboard, ensuring transparency and control. 
+ 
+ 
+ 
+ 
+ 
+
+===== PAGE 18 =====
+18 
+ 
+Sequence Diagram: 
+ 
+This sequence diagram illustrates the step-by-step flow of a secure login process using 
+the Authenticator App, highlighting the interaction between the User, Website/Service, 
+Authenticator Server, and Authenticator App. 
+ 
+Actors and Components: 
+ 
+1. User – Initiates the login process and approves or denies authentication requests. 
+2. Website/Service – The external platform where the user attempts to log in. 
+3. Authenticator Server – Handles authentication requests, challenge generation, 
+validation, and communication with the app. 
+4. Authenticator App – The user’s mobile app that receives push notifications and 
+collects biometric verification. 
+ 
+
+
+===== PAGE 19 =====
+19 
+ 
+Flow Description: 
+ 
+1. Login Attempt: 
+The User begins by attempting to log in on the Website/Service. 
+2. API Challenge Creation: 
+The Website/Service sends an API call to the Authenticator Server, requesting 
+a login challenge. 
+3. Challenge Generation: 
+The Authenticator Server generates a unique login challenge (with a Time -To-
+Live of approximately 120 seconds) and stores it as pending. 
+4. Push Notification Sent: 
+The server sends a push notification to the Authenticator App, alerting the user 
+of a pending login request. 
+5. Biometric Prompt: 
+The app prompts the user to open it and perform biometric authentication (e.g., 
+FaceID or fingerprint). 
+6. Biometric Authentication: 
+The user authenticates via biometrics, verifying their identity to access the app. 
+7. Display Pending Request: 
+The Authenticator App displays the login challenge details, allowing the user to 
+Approve or Deny the request. 
+8. User Decision: 
+The User selects an option — either approving or denying the login attempt. 
+9. Decision Transmission: 
+The app sends a signed decision back to the Authenticator Server, containing: 
+o Challenge ID 
+o Device Serial Number (SN) 
+o Decision Status (Approved/Denied) 
+10. Validation: 
+The Authenticator Server validates the decision by checking the challenge’s 
+TTL, serial number, and ensuring it’s single-use. 
+11. Result Returned: 
+The server returns the final login result (approved or denied) to the 
+Website/Service. 
+12. Login Outcome: 
+Finally, the Website/Service displays the result to the User, confirming whether 
+access was granted or denied. 
+ 
+ 
+This sequence ensures multi -factor authentication through biometric 
+verification and secure token exchange. It enhances login security by enforcing 
+time-limited, device-bound, and user-authorized verification steps, minimizing 
+risks of unauthorized access or replay attacks. 
+ 
+ 
+ 
+
+===== PAGE 20 =====
+20 
+ 
+Database Schema Diagram: 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+This Schema shows the core data for the authenticator app. Users hold basic profile info 
+and home country and his last known country. Each user can register multiple Devices 
+(for now each user is allowed to only have one active device) that store the devic e’s 
+public key (the private key stays in android keystore) and current push token for sending 
+notifications; we also track model/OS and activity timestamps. Websites and app that 
+integrate our system are integrators, each with a unique api_key. A user connects to an 
+integrator through user_integrator_links (one active link per user -integrator pair); this 
+is the single source of truth for who is linked to which site. Every login attempt is a 
+challenge tied to that link. A challenge records creation/expiry ti mes, current 
+status(pending/approed/denied/expired), the request’s origin_ip and origin_country, a 
+numeric risk_level (1 normal, 2 suspicious) and a short risk_reason. When a user 
+approves, the server verifies the decision with the stored public key and finalizes status, 
+recording decision_at. For backup_codes, they are stored in hash code and they are one-
+time use to use if the user was not able to use his phone and needed to login quickly, 
+for recovery_keys, they are stored in hash code and are used if the user has completely 
+lost access to his device and wants to link a new phone. 
+ 
+
+===== PAGE 21 =====
+21 
+ 
+Activities to Deliver the Project in the next Semester 
+ 
+Phase 1: Design & prototype update (2 weeks)  
+Goal: Turn the design plan (and any work done on week 8) into final application 
+screens and flows. Expected output: Final screen designs in flutterflow. 
+  
+Phase 2: Server setup & project bootstrapping (2 weeks)  
+Goal: Get the backend running so everything can go through our server.  
+Expected output: Online server with endpoints and push notifications configured.  
+ 
+Phase 3: Enrollment (application & linking websites) (2 weeks)  
+Goal: Let the user create an account in the app and link it to a website.  
+Expected output: User can create an account and links his account with websites. 
+  
+Phase 4: Approve/Deny flow (3-4 weeks)  
+Goal: Replace OTP with tap to approve authentication.  
+Expected output: websites communicates with the server to create a challenge and 
+push the challenge to the user phone then user approves/denies with biometric, then 
+server sends the confirmation of approval/denial/expiration of the challenge. 
+ 
+Phase 5: Risk checks & Rate limiting (1 week)  
+Goal: add simple protection for suspicious logins and spam.  
+Expected output: suspicious login from different country warning and basic rate limits 
+active on the server.  
+ 
+Phase 6: Recovery & Testing web page creation (2 weeks)  
+Goal: Prevent losing access to the authenticator and create a website for testing.  
+Expected output: backup codes + testing web page for testing approvals/denials and 
+other actions.  
+ 
+Phase 7: Testing & Fixes (1 week)  
+Goal: verify that the application is functionable and reliable and response fast.  
+Expected output:  show test results (with approval time target less than 5 seconds, 
+expired/replay/deny checks) across both emulator and some physical android devices. 
+ 
+Phase 8: Extra weeks & presentation prep (2 weeks).  
+Goal: extra weeks for finishing unfinished tasks and start working on the project 
+presentation.  
+Expected output: Authenticator app that is ready to deploy to websites/applications.  
+  
+ 
+ 
+
+===== PAGE 22 =====
+22 
+ 
+Main Skills Required 
+ 
+• Mobile Application Development (Flutter & Dart): 
+Learning mobile development is required to design and build the application 
+through which users interact with the authentication system. It allows the 
+creation of an app that receives login requests, performs biometric verification, 
+and enables users to ap prove or deny access. This skill is needed to provide a 
+fast, secure, and user-friendly experience. 
+ 
+• Backend and API Development: 
+backend development is required to control how the system processes and 
+verifies login requests. It makes it possible to create secure logic that generates 
+challenges, checks approvals, and sends results to the website. This skill is also 
+needed to link the app with the server, ensuring that all login data is exchanged 
+safely, verified in real time, and that each authentication request is handled 
+correctly. 
+ 
+• Cybersecurity and Encryption: 
+Protecting user data and ensuring system integrity relies on strong cybersecurity 
+and encryption practices. These include applying encryption, enforcing time 
+limits on authentication challenges, and preventing replay or phishing attacks 
+that could compromise security. 
+ 
+• Database Management: 
+Needed to design and maintain the database that stores user account 
+information, maps users to their registered devices, and tracks the state and 
+validity of active login challenges. 
+ 
+• Push Notification Implementation (Firebase Cloud Messaging): 
+Real-time communication between the server and the user’s device depends on 
+effective push notification implementation. This skill ensures that login requests 
+reach the user instantly and that responses are processed without delay, allowing 
+fast and secure authentication. 
+ 
+ 
+ 
+ 
+
+===== PAGE 23 =====
+23 
+ 
+Skills to Be Developed 
+ 
+1. Advanced Flutter Integrations: 
+      This skill needs to be developed further to correctly integrate features that rely on 
+the device’s hardware and background services, such as biometric authentication and 
+push notifications. These functions require advanced understanding of how mobile apps 
+communicate with the operating system beyond basic interface design. Strengthening 
+this skill ensures that authentication requests are handled quickly and securely, 
+improving both the reliability and performance of the app. 
+ 
+1. Library and Package Selection: 
+• Use the official and stable Flutter packages: 
+o local_auth for fingerprint or face ID. 
+o firebase_messaging for receiving push notifications. 
+2. Testing in a Separate Environment: 
+• Create a small test app to check each feature separately before adding it 
+to the main project. 
+• test if fingerprint authentication works correctly or if the device can 
+receive notifications while the app is closed. 
+3. Integration into the Main App: 
+• Add both features into the main Flutter project after successful testing. 
+• Link notifications to the correct user and connect the biometric approval 
+process to the backend challenge system. 
+4. Device Testing: 
+• Run tests on different Android phones and versions to ensure that 
+biometrics and notifications behave consistently. 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+===== PAGE 24 =====
+24 
+ 
+2. Backend and API Development 
+     This skill must be further developed to implement the logic that connects the app 
+with the server and manages secure communication between them. It requires a deeper 
+understanding of how to design APIs, handle real -time data exchange, and apply 
+security me asures such as HTTPS and token validation. Strengthening this skill is 
+necessary to build a fully functional and secure authentication backend. 
+ 
+1. Planning the Backend Structure: 
+• Define the key functions: user registration, challenge creation, response 
+validation, and logging results. 
+• Choose the technology: either a managed service (Firebase) for 
+simplicity or a custom backend using Node.js or Python (FastAPI) for 
+more control. 
+2. Building the API: 
+• Design API endpoints such as /create_challenge, /submit_response, 
+and /check_status. 
+• Include security layers like HTTPS and authentication tokens for every 
+request. 
+3. Testing the Connection: 
+• Build a small test API first, and connect it to a basic version of the app. 
+• Verify that the app can send requests and receive responses correctly. 
+4. Expanding the Backend: 
+• After the test phase, extend the backend to include database logging, 
+time limits (TTL), and protection against replay or spam requests. 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+===== PAGE 25 =====
+25 
+ 
+3. Applied Security and Encryption 
+     This skill needs to be developed to correctly implement secure communication, 
+encryption, and authentication methods. It requires learning how to apply modern 
+standards such as device -bound approvals, token -based validation, and short -lived 
+challenges to p revent unauthorized access. Developing this skill is important for 
+ensuring that authentication data is protected and that all login approvals are safe from 
+phishing or replay attacks. 
+ 
+1. Researching Security Standards: 
+• Study modern authentication models such as FIDO2 and JWT (JSON 
+Web Tokens) to understand how they protect user identity and prevent 
+phishing.  
+2. Designing Secure Communication Flow: 
+• Create a step-by-step diagram showing how the challenge is generated, 
+signed by the user’s device, and verified by the server. 
+• Define expiration rules for each challenge (e.g., expires after 120 
+seconds). 
+3. Implementing Encryption and Signing: 
+• Use standard, trusted libraries for cryptography rather than writing 
+custom encryption. 
+• Ensure every approval is signed using a device-specific key to make 
+each response unique and non-reusable. 
+4. Security Testing: 
+• Simulate replay attempts, expired challenges, and fake requests to 
+confirm the system rejects them correctly. 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+===== PAGE 26 =====
+26 
+ 
+Tools & Resources: 
+  
+Software:  
+• Flutter: to build the android app.  
+• Flutterflow.io: to design the application.  
+• Android studio: to run and test the app on a computer.  
+• Emulator to test the app on our computers.  
+• VS Code: code editor.  
+• GitHub: to save versions of our work and collaborate.  
+ 
+Hardware:  
+• Laptops/PCs for development.  
+• Multiple android phones for testing.  
+ 
+ 
+Hosting / Backend (decided later this semester):  
+• We will host the server in the cloud or use our computers as a server.  
+ 
+ 
+Future Work: 
+ 
+1. IOS Version: 
+if the android app success, making an IOS version is essential, but due the time we 
+have, we will keep it as a future work. 
+ 
+2. Public Website: 
+Public website for the Authenticator, the website would be used to advertise our 
+authenticator and for applying to use it. 
+ 
+3. Pop up notifications: 
+Pop up notification for approving. Also, a very helpful future, but programming 
+something like this needs high knowledge of mobile application. 
+ 
+4. Advanced & Faster authentication: 
+Instead of using the mobile authentication app, we will add the authentication into our 
+API, it will verify the approvals/denies using the device biometric system (Fingerprint, 
+Face ID) or our own AI face recognition. 
+
+===== PAGE 27 =====
+27 
+ 
+ 
+ 
+APA References: 
+  
+[1] Yusop, M. I. M., Kamarudin, N. H., Suhaimi, N. H., & Hasan, M. K. (2025). Advancing 
+passwordless authentication: A systematic review of methods, challenges, and future directions 
+for secure user identity. IEEE Access. https://doi.org/10.1109/ACCESS.2025.3528960  
+  
+[2] Mahdad, A. T., Jubur, M., & Saxena, N. (2023, October 2). Breaking mobile notification-
+based authentication with concurrent attacks outside of mobile devices. In Proceedings of the 
+29th Annual International Conference on Mobile Computing and Networking (ACM MobiCom 
+’23). https://doi.org/10.1145/3570361.3613273   
+  
+[3] Abu Al-Haija, Q., & Al-Salameen, S. O. (2024). Biometric authentication system on mobile 
+environment: A review.  Computer Systems Science & Engineering.  
+https://doi.org/10.32604/csse.2024.050846  
+  
+[4] J. Luckett, “Phishing resistant systems: A literature review,” Proc. SECURWARE 2022 – 
+The 16th International Conference on Emerging Security Information, Systems and 
+Technologies, 2022.  https://www.thinkmind.org/articles/securware_2022_1_20_30008.pdf  
+  

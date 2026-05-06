@@ -4,7 +4,7 @@ import "package:provider/provider.dart";
 import "../core/app_controller.dart";
 import "../models/app_models.dart";
 import "home_screen.dart";
-import "linking_screen.dart";
+import "integrators_screen.dart";
 import "settings_screen.dart";
 
 class AppShell extends StatefulWidget {
@@ -42,7 +42,7 @@ class _AppShellState extends State<AppShell> {
               });
             },
           ),
-          const LinkingScreen(),
+          const IntegratorsScreen(),
           const SettingsScreen(),
         ],
       ),

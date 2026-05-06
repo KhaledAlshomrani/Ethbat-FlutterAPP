@@ -109,6 +109,34 @@ class BackendApi {
     return EnrollmentResult.fromJson(json);
   }
 
+  Future<List<UserIntegratorLink>> fetchUserLinks({
+    required String token,
+  }) async {
+    final json = await _request(
+      method: "GET",
+      path: "/mobile/links",
+      token: token,
+    );
+
+    return (json["items"] as List<dynamic>? ?? const [])
+        .map((item) => UserIntegratorLink.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> disableUserLink({
+    required String token,
+    required String linkId,
+  }) async {
+    await _request(
+      method: "POST",
+      path: "/mobile/links/disable",
+      token: token,
+      body: {
+        "link_id": linkId,
+      },
+    );
+  }
+
   Future<void> registerDevice({
     required String token,
     required String userId,
@@ -145,6 +173,26 @@ class BackendApi {
       body: const {},
     );
     return RecoveryBundle.fromJson(json);
+  }
+
+  Future<BackupCodesResult> regenerateBackupCodes(String token) async {
+    final json = await _request(
+      method: "POST",
+      path: "/security/regenerate-backup-codes",
+      token: token,
+      body: const {},
+    );
+    return BackupCodesResult.fromJson(json);
+  }
+
+  Future<RecoveryKeyResult> regenerateRecoveryKey(String token) async {
+    final json = await _request(
+      method: "POST",
+      path: "/security/regenerate-recovery-key",
+      token: token,
+      body: const {},
+    );
+    return RecoveryKeyResult.fromJson(json);
   }
 
   Future<Map<String, dynamic>> _request({

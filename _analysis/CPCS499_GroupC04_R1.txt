@@ -1,0 +1,352 @@
+
+
+===== PAGE 1 =====
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+King AbdulAziz University 
+Faculty of Computing & Information Technology 
+Computer Science Department 
+CPCS-499 
+ 
+ 
+Project: Ethbat (إِثْبَات) - 
+ Tap to approve authenticator 
+Report Part I 
+ 
+ 
+ 
+Section: C04 
+Supervisor:  Dr. Ahmad Hariri 
+ 
+Members ID 
+Khalid Waleed Alshomrani 2239006 
+Omar Sheraz Alaghamdi 2242821 
+Abdullah Abdurahman Alhowaish 2236013 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+
+===== PAGE 2 =====
+2 
+ 
+ 
+ 
+ 
+ 
+ 
+Table of contents 
+ 
+Q1: Project Summary: Ethbat Authenticator ...................................................................... 3 
+Q2: Methods and Approaches ................................................................................................. 5 
+Q3: Activities and Actions ....................................................................................................... 5 
+Q4: Back-End Implementation ............................................................................................... 6 
+Q4: Front-End Implementation .............................................................................................. 6 
+Q5: Reference ........................................................................................................................... 8 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+===== PAGE 3 =====
+3 
+ 
+Project Summary: Ethbat Authenticator. 
+ 
+Overview 
+Ethbat is a mobile authentication system designed to replace traditional SMS OTP and code-based 
+authentication methods with a secure “tap-to-approve” approach. Instead of entering codes, users 
+receive a push notification on their phone and approve or deny login attempts using biometric 
+verification (fingerprint/face recognition). 
+ 
+The system uses a short-lived challenge (TTL ~60–120 seconds) and cryptographic signing 
+(public/private keys) to ensure security. The goal is to make authentication faster (under 5 seconds), 
+more secure, and user-friendly. 
+ 
+ 
+Problem & Motivation 
+Current authentication methods such as SMS OTP are slow, inconvenient, and vulnerable to phishing 
+and SIM-swap attacks, leading to poor user experience and security risks. 
+ 
+Ethbat solves this by: 
+• Eliminating codes completely 
+• Using device-bound approvals 
+• Adding biometric verification 
+• Applying risk detection (e.g., location changes) 
+ 
+ 
+Proposed Solution 
+The system introduces a push-based authentication flow: 
+The system uses a push-based authentication flow where a login request generates a short-lived 
+challenge, which is sent to the user’s device. The user verifies using biometrics and approves or denies 
+the request, and the server validates the signed response. 
+ 
+Key features: 
+• Short-lived challenges (prevents replay attacks) 
+• Device-specific cryptographic keys 
+• Biometric confirmation for every request 
+• Risk warnings (e.g., login from another country) 
+ 
+ 
+System Features 
+The system focuses on an Android-based authenticator application that provides a push-based 
+approval mechanism for login requests, supported by API integration for websites and applications. It 
+includes secure enrollment and recovery options, as well as basic risk detection such as location-based 
+warnings. 
+ 
+Key features include: 
+• Fast authentication (under 5 seconds) 
+• Biometric verification (fingerprint/face recognition) 
+• Secure, device-bound approvals using cryptographic keys 
+• Simple enrollment and recovery mechanisms 
+ 
+
+===== PAGE 4 =====
+4 
+ 
+ 
+Research & Justification 
+The project is based on two main research methods: 
+1. Academic Research 
+• Passwordless systems improve security 
+• Push-based authentication increases usability 
+• Biometrics ensure real user presence 
+• Cryptographic systems prevent phishing 
+2. User Survey 
+• 70% find OTP codes annoying 
+• 90% dislike switching apps/waiting 
+• 60% prefer push-based biometric login 
+• Most users accept biometric authentication 
+ 
+System Requirements 
+ 
+Functional 
+• User registration & device linking 
+• Login challenge creation 
+• Push notifications 
+• Approve/Deny actions with biometrics 
+• Secure result verification 
+• Recovery options 
+• API integration for websites 
+ 
+Non-Functional 
+• Performance: <5 sec average response 
+• Security: encrypted communication, 
+• Reliability: single-use, time-limited challenges 
+• Usability: simple UI, clear actions 
+• Availability: 24/7 operation 
+ 
+ 
+Data & Architecture 
+The system includes key entities: 
+• Users (profile & location info) 
+• Devices (linked with public keys) 
+• Integrators (websites using the system) 
+• Challenges (login requests with TTL & status) 
+• Backup/Recovery data 
+ 
+Each login request is tracked as a challenge with: 
+• Status (pending, approved, denied, expired) 
+• Location data 
+• Risk level 
+• Timestamp & expiry 
+ 
+System Design 
+The architecture involves four main components: 
+• User 
+• Website/Application 
+• Authenticator Server 
+• Mobile App 
+Security mechanisms include: 
+• Challenge–response model 
+• Biometric verification 
+• Public-key cryptography 
+• Time-limited requests 
+This ensures: 
+• No password or code exposure 
+• Protection against phishing 
+• Prevention of replay attacks 
+
+===== PAGE 5 =====
+5 
+ 
+Methods and Approaches  
+For the backend, we followed an incremental development approach. We divided the work into small 
+phases and validated each part before moving forward, because our system depends on multiple 
+connected components (database, API endpoints, mobile app, and push notifications). 
+Phases used: 
+1. Infrastructure Setup: Created the Firebase project, enabled Firestore, and prepared the 
+environment/region.  
+2. Data Modeling: Implemented the main Firestore collections needed for the authentication 
+flow (users/devices/integrators/challenges).  
+3. Backend Implementation: Built a Node.js (Express) server as the API layer to interact with 
+Firebase services.  
+4. Testing + Deployment: Implemented and tested endpoints step-by-step locally, then deployed 
+the backend publicly on Render for remote testing and future mobile integration.  
+Activities and Actions  
+Completed Backend Work 
+• Firebase project setup and Firestore enabled.  
+• Firestore collections created for core backend testing (e.g., challenges and related entities).  
+• Node.js + Express backend server created and connected to Firebase using Firebase Admin 
+SDK hosted publicly on Render.  
+• Core endpoints implemented and tested, including:  
+o Create challenge  
+o Check challenge status  
+ 
+• Challenge lifecycle verified:  
+o Pending → Approved/Denied  
+o Expiration behavior works when checking status  
+ 
+• “Recent activities” feature implemented to support the mobile Home/Activities pages.  
+• Backend deployed online on Render and accessible via a public URL. 
+  
+Not Completed Yet  
+• Approve and deny submissions. 
+• Full integration testing with real mobile Firebase authentication  
+• Real device registration using actual device data  
+• Real FCM push notification testing using real mobile tokens  
+• Enrollment/session endpoints  
+• Rate limiting + advanced risk checks  
+• Final Firestore security rules  
+ 
+Most remaining items depend on the mobile app readiness (e.g., real FCM tokens, real auth flow, 
+device data). Security rules and advanced controls are planned for the next stage so they don’t block 
+early testing. These items will be completed during the upcoming integration phase once 
+Flutter/FlutterFlow screens are ready to connect to the deployed backend. 
+
+===== PAGE 6 =====
+6 
+ 
+ 
+Back-End Implementation  
+Tools and Technologies Used 
+• Firebase / Firestore: Cloud database and platform services suitable for user/device/challenge data.  
+• Node.js + Express: REST API server layer to handle backend logic and connect securely to Firebase.  
+• Render.com: Public hosting for the backend server to support remote testing and integration.  
+• GitHub: Version control and deployment workflow. 
+  
+Results Achieved So Far  
+• Public server reachable online (health-check working).  
+• Challenge creation and status retrieval working with Firestore.  
+• Expiration logic works.  
+• Recent activities retrieval working and has been integrated in the mobile app. 
+Front-End Implementation  
+ 
+Overview 
+The front-end of the application was developed using FlutterFlow. The main goal of this part was to 
+design and implement the user interface of the app and connect it with the back end where needed, 
+especially for account registration and login verification through  
+Firebase. 
+The front end includes the main screens that allow the user to enter the system, create a new account, 
+log in, view request-related information, and manage application settings. 
+Implemented Pages 
+1. Welcome Page 
+The first page of the application serves as the entry point for the user. It provides two main options: 
+• Login  
+• Register  
+This page was designed to give users a simple and clear start, allowing either existing users to sign in 
+or new users to create an account. 
+ 
+ 
+2. Register Page 
+The register page allows a new user to create an account by entering the required information, such as: 
+• First name  
+• Last name  
+• Email address  
+• Password  
+• Confirm password  
+After the user submits the form, the entered information is sent to the Firebase back end and stored in 
+the database. This page is important because it creates a connection between the user interface and the 
+database by saving new user account data. 
+
+===== PAGE 7 =====
+7 
+ 
+3. Login Page 
+The login page allows existing users to access their accounts by entering their email and password. 
+The entered information is checked against the user data stored in Firebase. 
+If the credentials are correct, the user is allowed to continue to the application. If the credentials are 
+incorrect, the system displays an error message. This page ensures secure user authentication and 
+confirms that only valid users can access the app. 
+ 
+4. Requests History Page 
+This page displays the user’s request history. It is designed to present previous requests along with 
+related details retrieved from the back end. 
+The page helps users review earlier request activity in an organized format. It improves usability by 
+allowing users to track and review past actions inside the application. 
+ 
+5. Settings Page 
+The settings page provides the user with several options to customize or manage the application 
+experience. These include options such as: 
+• Language settings  
+• Dark mode  
+• Font size  
+• Notifications  
+• Accessibility  
+• Contact support  
+• Help center  
+• Feedback  
+This page improves user experience by offering flexibility and personalization features. 
+ 
+ 
+Tools and Technologies Used 
+The front-end implementation was built using: 
+• FlutterFlow for UI design and page development. 
+• Firebase for authentication and database connection.  
+ 
+FlutterFlow made it easier to design the interface visually and connect components with back-end 
+services without writing the entire application manually in code. 
+ 
+Conclusion 
+In conclusion, the front -end part of the project focused on designing and implementing the main user 
+interaction screens of the application using FlutterFlow. The developed pages cover the basic user flow, 
+starting from entering the app, creating an accoun t, logging in, viewing request history, and adjusting 
+settings. The integration with Firebase also allowed the application to handle account creation and login 
+verification effectively. 
+
+===== PAGE 8 =====
+8 
+ 
+Reference 
+1- Push-Based Authentication & Usability  
+Shirvanian, M., Saxena, N., & Jarecki, S. (2017). Push-based two-factor authentication: An analysis of 
+security and usability. In Proceedings of the 2017 ACM on Asia Conference on Computer and 
+Communications Security (pp. 533-545). https://doi.org/10.1145/3052973.3053034 
+ 
+2- Biometrics (System Features section) 
+Jain, A. K., Deb, D., & Engelsma, J. J. (2022). Biometrics: Trust but verify. IEEE Security & Privacy, 
+20(1), 62-71. https://doi.org/10.1109/MSEC.2021.3125283 
+ 
+3- Firebase (Back-End Implementation section) 
+Moroney, L. (2017). The definitive guide to Firebase: Build android apps on Google's mobile 
+platform. Apress. https://doi.org/10.1007/978-1-4842-2943-9 
+ 
+4- Flutter (Front-End Implementation section) 
+Nayebi, F. (2020). Flutter for beginners: An introductory guide to building cross-platform mobile 
+applications with Flutter and Dart. Packt Publishing Ltd. 
+ 

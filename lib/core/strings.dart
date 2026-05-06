@@ -7,7 +7,7 @@ class Strings {
 
   String get appTitle => pick("Ethbat", "إثبات");
   String get tagline => pick(
-        "Tap-to-approve authentication for the web.",
+        "Tap-to-approve authentication.",
         "مصادقة بالضغط للموافقة على تسجيل الدخول.",
       );
   String get login => pick("Login", "تسجيل الدخول");
@@ -30,21 +30,86 @@ class Strings {
         "تحقق بالبصمة أو الوجه لتأكيد العملية.",
       );
   String get linkWebsite => pick("Link a website", "ربط موقع");
+  String get linkedIntegrators => pick("Linked integrators", "المواقع المرتبطة");
+  String get noLinkedIntegrators => pick(
+        "No linked integrators yet.",
+        "لا توجد مواقع مرتبطة حتى الآن.",
+      );
+  String get unlink => pick("Remove link", "إلغاء الربط");
+  String get addLink => pick("Add link", "إضافة ربط");
+  String get unlinkConfirmTitle =>
+      pick("Remove this integrator link?", "هل تريد إلغاء هذا الربط؟");
+  String get unlinkConfirmBody => pick(
+        "You can re-link it later from the plus button.",
+        "يمكنك إعادة الربط لاحقاً من زر الإضافة.",
+      );
+  String get cancel => pick("Cancel", "إلغاء");
+  String get confirm => pick("Confirm", "تأكيد");
+  String get unlinkSuccess => pick("Link removed.", "تم إلغاء الربط.");
+  String get unlinkFailed => pick("Could not remove link.", "تعذر إلغاء الربط.");
+  String get biometricFailed => pick(
+        "Biometric verification failed.",
+        "فشل التحقق الحيوي.",
+      );
   String get scanQr => pick("Scan QR code", "مسح رمز QR");
-  String get use6DigitCode => pick("Use 6-digit code", "استخدام الرمز المكون من 6 أرقام");
+  String get use6DigitCode =>
+      pick("Use 6-digit code", "استخدام الرمز المكون من 6 أرقام");
   String get code6Digit => pick("6-digit code", "رمز 6 أرقام");
   String get submit => pick("Submit", "إرسال");
   String get language => pick("Language", "اللغة");
   String get english => pick("English", "English");
   String get arabic => pick("Arabic", "العربية");
+  String get welcomeAlertsTitle =>
+      pick("Instant challenge alerts", "تنبيهات التحدي الفورية");
+  String get welcomeAlertsSubtitle => pick(
+        "Get notified as soon as a login request reaches your account.",
+        "تصلك إشعارات مباشرة عند وصول طلب تسجيل دخول إلى حسابك.",
+      );
+  String get welcomeBiometricTitle =>
+      pick("Biometric approval", "الموافقة عبر التحقق الحيوي");
+  String get welcomeBiometricSubtitle => pick(
+        "Every approve or deny action is gated through device biometrics.",
+        "كل عملية موافقة أو رفض تتطلب التحقق بالبصمة أو الوجه.",
+      );
+  String get welcomeQrTitle =>
+      pick("QR and code linking", "الربط عبر QR أو الرمز");
+  String get welcomeQrSubtitle => pick(
+        "Connect a website by scanning or typing the 6-digit fallback code.",
+        "اربط الموقع عبر مسح رمز QR أو إدخال رمز احتياطي من 6 أرقام.",
+      );
   String get backendBaseUrl => pick("Backend base URL", "رابط الخادم");
   String get syncDevice => pick("Sync device profile", "مزامنة الجهاز");
   String get signOut => pick("Sign out", "تسجيل الخروج");
+  String get recoveryCenter => pick("Recovery and fallback", "الاسترداد وحلول الطوارئ");
   String get backupCodes => pick("Backup codes", "رموز النسخ الاحتياطي");
   String get recoveryKey => pick("Recovery key", "مفتاح الاسترداد");
+  String get backupCodesHelp => pick(
+        "Use one backup code when you cannot approve from your phone. Each code works once.",
+        "استخدم رمز نسخ احتياطي عند تعذر الموافقة من الهاتف. كل رمز يُستخدم مرة واحدة.",
+      );
+  String get recoveryKeyHelp => pick(
+        "Use the recovery key to recover access on a new phone. Keep it private and offline.",
+        "استخدم مفتاح الاسترداد لاستعادة الوصول على هاتف جديد. احفظه بشكل خاص وخارج التطبيق.",
+      );
   String get initRecovery => pick(
         "Generate backup and recovery codes",
         "إنشاء رموز النسخ الاحتياطي ومفتاح الاسترداد",
+      );
+  String get regenerateBackupCodes => pick(
+        "Regenerate backup codes",
+        "إعادة توليد رموز النسخ الاحتياطي",
+      );
+  String get regenerateRecoveryKey => pick(
+        "Regenerate recovery key",
+        "إعادة توليد مفتاح الاسترداد",
+      );
+  String get securityActionConfirm => pick(
+        "Confirm security action",
+        "تأكيد إجراء أمني",
+      );
+  String get securityActionWarning => pick(
+        "Old secrets will stop working after regeneration.",
+        "الأسرار القديمة ستتوقف عن العمل بعد إعادة التوليد.",
       );
   String get recoveryNotReady => pick(
         "Regeneration and phone transfer still need backend support.",
@@ -61,6 +126,18 @@ class Strings {
   String get noActivity => pick(
         "No challenge history yet.",
         "لا يوجد سجل محاولات بعد.",
+      );
+  String get activityRefreshStale => pick(
+        "Could not refresh activity. Showing last known data.",
+        "تعذر تحديث النشاط. يتم عرض آخر بيانات معروفة.",
+      );
+  String get activityRefreshFailed => pick(
+        "Could not load activity right now. Check your connection and pull to refresh.",
+        "تعذر تحميل النشاط حالياً. تحقق من الاتصال واسحب للتحديث.",
+      );
+  String get differentCountryWarning => pick(
+        "Warning: Login request appears from a different country than your usual country.",
+        "تحذير: طلب تسجيل الدخول يبدو من دولة مختلفة عن دولتك المعتادة.",
       );
   String get noPendingChallenge => pick(
         "No live request right now.",
@@ -87,6 +164,7 @@ class Strings {
         "Store these secrets outside the app.",
         "احفظ هذه القيم خارج التطبيق.",
       );
+  String get doneSaved => pick("I saved them", "تم الحفظ");
   String challengeFrom(String name) => pick(
         "Sign-in request from $name",
         "طلب دخول من $name",

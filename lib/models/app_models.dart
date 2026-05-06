@@ -24,7 +24,12 @@ class ChallengeActivity {
   final String? docId;
 
   bool get isPending => status == "pending";
-  bool get isRisky => (riskLevel ?? 1) > 1 || (riskReason ?? "none") != "none";
+  bool get hasCountryUnknownRisk {
+    final reason = (riskReason ?? "").trim().toLowerCase();
+    return (riskLevel ?? 0) >= 3 && reason == "country_unknown";
+  }
+
+  bool get isRisky => hasCountryUnknownRisk;
 
   factory ChallengeActivity.fromJson(Map<String, dynamic> json) {
     return ChallengeActivity(
@@ -105,6 +110,35 @@ class EnrollmentResult {
   }
 }
 
+class UserIntegratorLink {
+  UserIntegratorLink({
+    required this.linkId,
+    this.integratorId,
+    this.integratorName,
+    this.isActive = true,
+    this.createdAt,
+    this.reactivatedAt,
+  });
+
+  final String linkId;
+  final String? integratorId;
+  final String? integratorName;
+  final bool isActive;
+  final DateTime? createdAt;
+  final DateTime? reactivatedAt;
+
+  factory UserIntegratorLink.fromJson(Map<String, dynamic> json) {
+    return UserIntegratorLink(
+      linkId: (json["link_id"] ?? "").toString(),
+      integratorId: json["integrator_id"]?.toString(),
+      integratorName: json["integrator_name"]?.toString(),
+      isActive: json["is_active"] == true,
+      createdAt: ChallengeActivity._parseDateTime(json["created_at"]),
+      reactivatedAt: ChallengeActivity._parseDateTime(json["reactivated_at"]),
+    );
+  }
+}
+
 class RecoveryBundle {
   RecoveryBundle({
     required this.backupCodes,
@@ -123,6 +157,44 @@ class RecoveryBundle {
 
     return RecoveryBundle(
       backupCodes: codes,
+      recoveryKey: (json["recovery_key"] ?? "").toString(),
+      message: (json["message"] ?? "").toString(),
+    );
+  }
+}
+
+class BackupCodesResult {
+  BackupCodesResult({
+    required this.backupCodes,
+    required this.message,
+  });
+
+  final List<String> backupCodes;
+  final String message;
+
+  factory BackupCodesResult.fromJson(Map<String, dynamic> json) {
+    final codes = (json["backup_codes"] as List<dynamic>? ?? const [])
+        .map((item) => item.toString())
+        .toList();
+
+    return BackupCodesResult(
+      backupCodes: codes,
+      message: (json["message"] ?? "").toString(),
+    );
+  }
+}
+
+class RecoveryKeyResult {
+  RecoveryKeyResult({
+    required this.recoveryKey,
+    required this.message,
+  });
+
+  final String recoveryKey;
+  final String message;
+
+  factory RecoveryKeyResult.fromJson(Map<String, dynamic> json) {
+    return RecoveryKeyResult(
       recoveryKey: (json["recovery_key"] ?? "").toString(),
       message: (json["message"] ?? "").toString(),
     );
