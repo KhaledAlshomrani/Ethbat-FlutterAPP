@@ -1,5 +1,8 @@
+import "dart:async";
 import "dart:convert";
+import "dart:io";
 
+import "package:crypto/crypto.dart";
 import "package:http/http.dart" as http;
 
 import "../core/app_controller.dart";
@@ -8,8 +11,22 @@ import "../models/app_models.dart";
 class BackendApi {
   BackendApi(this._controller);
 
+  static const String _defaultPinnedHost = "ethbat-backend.onrender.com";
+  static const String _defaultPinnedSha256 =
+      "TmAv+yqz1o9+FtfGu2I9YgyeFDi3E6apW0sE06hwSik=";
+  static const String _configuredPinnedHost = String.fromEnvironment(
+    "ETHBAT_PINNED_HOST",
+    defaultValue: _defaultPinnedHost,
+  );
+  static const String _configuredPinnedHashes = String.fromEnvironment(
+    "ETHBAT_CERT_SHA256_PINS",
+    defaultValue: _defaultPinnedSha256,
+  );
+
   final AppController _controller;
   final http.Client _client = http.Client();
+  final Set<String> _pinnedHashes = _parsePins(_configuredPinnedHashes);
+  final Map<String, DateTime> _pinValidatedUntil = <String, DateTime>{};
 
   Uri _uri(String path, [Map<String, String?>? queryParameters]) {
     final base = Uri.parse(_controller.baseUrl);
@@ -145,7 +162,6 @@ class BackendApi {
     required String model,
     required String osVersion,
     String? pushToken,
-    String? publicKey,
     bool active = true,
   }) async {
     await _request(
@@ -155,7 +171,6 @@ class BackendApi {
       body: {
         "user_id": userId,
         "device_id": deviceId,
-        "public_key": publicKey,
         "push_token": pushToken ?? "",
         "platform": platform,
         "model": model,
@@ -203,6 +218,7 @@ class BackendApi {
     Map<String, String?>? queryParameters,
   }) async {
     final uri = _uri(path, queryParameters);
+    await _enforceTransportSecurity(uri);
     final headers = {
       "Content-Type": "application/json",
       "Authorization": "Bearer $token",
@@ -243,6 +259,87 @@ class BackendApi {
       return value;
     }
     return int.tryParse(value.toString());
+  }
+
+  static Set<String> _parsePins(String raw) {
+    return raw
+        .split(",")
+        .map((pin) => pin.trim())
+        .where((pin) => pin.isNotEmpty)
+        .toSet();
+  }
+
+  bool _isLocalHost(String host) {
+    final normalized = host.trim().toLowerCase();
+    return normalized == "localhost" ||
+        normalized == "127.0.0.1" ||
+        normalized == "10.0.2.2";
+  }
+
+  Future<void> _enforceTransportSecurity(Uri uri) async {
+    final host = uri.host.trim().toLowerCase();
+    if (_isLocalHost(host)) {
+      return;
+    }
+
+    if (uri.scheme.toLowerCase() != "https") {
+      throw ApiException(
+        "Insecure backend URL is blocked. Use HTTPS.",
+      );
+    }
+
+    final expectedHost = _configuredPinnedHost.trim().toLowerCase();
+    if (host != expectedHost) {
+      throw ApiException(
+        "Backend host is not trusted.",
+      );
+    }
+
+    if (_pinnedHashes.isEmpty) {
+      throw ApiException(
+        "TLS pinning is not configured.",
+      );
+    }
+
+    final validUntil = _pinValidatedUntil[host];
+    final now = DateTime.now();
+    if (validUntil != null && now.isBefore(validUntil)) {
+      return;
+    }
+
+    SecureSocket? socket;
+    try {
+      socket = await SecureSocket.connect(
+        host,
+        uri.hasPort ? uri.port : 443,
+        timeout: const Duration(seconds: 8),
+      );
+      final cert = socket.peerCertificate;
+      if (cert == null) {
+        throw ApiException("TLS certificate is missing.");
+      }
+
+      final hash = base64Encode(sha256.convert(cert.der).bytes);
+      if (!_pinnedHashes.contains(hash)) {
+        throw ApiException("TLS certificate pin mismatch.");
+      }
+
+      _pinValidatedUntil[host] = now.add(const Duration(minutes: 10));
+    } on SocketException catch (_) {
+      throw ApiException(
+        "Secure connection could not be established.",
+      );
+    } on HandshakeException catch (_) {
+      throw ApiException(
+        "Secure connection handshake failed.",
+      );
+    } on TimeoutException catch (_) {
+      throw ApiException(
+        "Secure connection timed out.",
+      );
+    } finally {
+      socket?.destroy();
+    }
   }
 }
 

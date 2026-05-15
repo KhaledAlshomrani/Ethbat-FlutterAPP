@@ -29,6 +29,19 @@ class Strings {
         "Verify with biometrics to confirm this action.",
         "تحقق بالبصمة أو الوجه لتأكيد العملية.",
       );
+  String get biometricCheckRequiredTitle => pick(
+        "Biometric Check Required",
+        "\u0645\u0637\u0644\u0648\u0628 \u0627\u0644\u062a\u062d\u0642\u0642 \u0627\u0644\u062d\u064a\u0648\u064a",
+      );
+  String get biometricPrecheckBody => pick(
+        "Before continuing, we need to verify that biometric authentication is working on this device.",
+        "\u0642\u0628\u0644 \u0627\u0644\u0645\u062a\u0627\u0628\u0639\u0629\u060c \u0646\u062d\u062a\u0627\u062c \u0625\u0644\u0649 \u0627\u0644\u062a\u0623\u0643\u062f \u0623\u0646 \u0627\u0644\u062a\u062d\u0642\u0642 \u0627\u0644\u062d\u064a\u0648\u064a \u064a\u0639\u0645\u0644 \u0639\u0644\u0649 \u0647\u0630\u0627 \u0627\u0644\u062c\u0647\u0627\u0632.",
+      );
+  String get ok => pick("OK", "\u062d\u0633\u0646\u0627\u064b");
+  String get biometricUnavailableHelp => pick(
+        "Biometric authentication is unavailable on this device. Please enable fingerprint or face unlock in your phone settings.",
+        "\u0627\u0644\u062a\u062d\u0642\u0642 \u0627\u0644\u062d\u064a\u0648\u064a \u063a\u064a\u0631 \u0645\u062a\u0627\u062d \u0639\u0644\u0649 \u0647\u0630\u0627 \u0627\u0644\u062c\u0647\u0627\u0632. \u064a\u0631\u062c\u0649 \u062a\u0641\u0639\u064a\u0644 \u0628\u0635\u0645\u0629 \u0627\u0644\u0625\u0635\u0628\u0639 \u0623\u0648 \u0641\u062a\u062d \u0627\u0644\u0648\u062c\u0647 \u0645\u0646 \u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u0647\u0627\u062a\u0641.",
+      );
   String get linkWebsite => pick("Link a website", "ربط موقع");
   String get linkedIntegrators => pick("Linked integrators", "المواقع المرتبطة");
   String get noLinkedIntegrators => pick(
@@ -182,3 +195,7 @@ class Strings {
         "$label متوقف حتى يتوفر المسار في الخادم.",
       );
 }
+
+
+
+

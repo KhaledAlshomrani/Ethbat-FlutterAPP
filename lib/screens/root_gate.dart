@@ -5,6 +5,7 @@ import "package:flutter/material.dart";
 import "package:provider/provider.dart";
 
 import "../core/app_controller.dart";
+import "../core/error_mapper.dart";
 import "../models/app_models.dart";
 import "../services/auth_service.dart";
 import "../services/backend_api.dart";
@@ -99,7 +100,6 @@ class _BootstrapGateState extends State<_BootstrapGate> {
         model: bootstrap.model,
         osVersion: bootstrap.osVersion,
         pushToken: pushToken,
-        publicKey: bootstrap.publicKey,
       );
       await registry.markPushTokenSynced(widget.user, pushToken);
       if (!mounted) {
@@ -135,7 +135,6 @@ class _BootstrapGateState extends State<_BootstrapGate> {
         model: current.model,
         osVersion: current.osVersion,
         pushToken: normalized,
-        publicKey: current.publicKey,
       );
       await registry.markPushTokenSynced(widget.user, normalized);
       if (!mounted) {
@@ -191,7 +190,11 @@ class _BootstrapGateState extends State<_BootstrapGate> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      snapshot.error.toString(),
+                      mapUserError(
+                        snapshot.error ??
+                            Exception("could not prepare the app for this user"),
+                        strings,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),

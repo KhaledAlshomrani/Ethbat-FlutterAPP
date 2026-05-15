@@ -4,6 +4,7 @@ import "package:flutter/material.dart";
 import "package:provider/provider.dart";
 
 import "../core/app_controller.dart";
+import "../core/error_mapper.dart";
 import "../core/formatters.dart";
 import "../core/strings.dart";
 import "../models/app_models.dart";
@@ -93,9 +94,10 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) {
         return;
       }
+      final strings = context.read<AppController>().strings;
       setState(() {
         _loading = false;
-        _error = error.toString();
+        _error = mapUserError(error, strings);
       });
     }
   }
@@ -134,8 +136,9 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) {
         return;
       }
+      final strings = context.read<AppController>().strings;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
+        SnackBar(content: Text(mapUserError(error, strings))),
       );
     } finally {
       if (mounted) {
@@ -451,14 +454,15 @@ class _ChallengeDecisionSheetState extends State<ChallengeDecisionSheet> {
     });
 
     try {
-      final biometricOk = await biometricService.authenticate(
-        strings.biometricReason,
-      );
-      if (!biometricOk) {
-        throw Exception(strings.pick(
-          "Biometric verification did not complete.",
-          "لم يكتمل التحقق البيومتري.",
-        ));
+      try {
+        await biometricService.authenticateOrThrow(strings.biometricReason);
+      } on BiometricAuthException catch (error) {
+        if (error.failure == BiometricAuthFailure.unavailable) {
+          throw Exception(
+            strings.biometricUnavailableHelp,
+          );
+        }
+        throw Exception(strings.biometricFailed);
       }
 
       final token = await authService.idToken();
@@ -477,8 +481,9 @@ class _ChallengeDecisionSheetState extends State<ChallengeDecisionSheet> {
       if (!mounted) {
         return;
       }
+      final strings = context.read<AppController>().strings;
       setState(() {
-        _error = error.toString();
+        _error = mapUserError(error, strings);
       });
     } finally {
       if (mounted) {
@@ -550,3 +555,4 @@ class _ChallengeDecisionSheetState extends State<ChallengeDecisionSheet> {
     );
   }
 }
+

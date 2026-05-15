@@ -25,7 +25,7 @@ class DeviceRegistryService {
   Future<DeviceBootstrap> bootstrapForSession(User user) async {
     final notices = <String>[];
     final deviceId = await _localStore.getOrCreateDeviceId(user.uid);
-    final keyPair = await _localStore.getOrCreateDeviceKeyPair(user.uid);
+    await _localStore.clearLegacyDeviceKeys(user.uid);
     final deviceMeta = await _readDeviceMeta();
 
     String? pushToken;
@@ -40,7 +40,6 @@ class DeviceRegistryService {
       model: deviceMeta.model,
       platform: deviceMeta.platform,
       osVersion: deviceMeta.osVersion,
-      publicKey: keyPair.publicKey,
       pushToken: pushToken,
       notices: notices,
     );
@@ -49,7 +48,7 @@ class DeviceRegistryService {
   Future<DeviceBootstrap> ensureBootstrapped(User user) async {
     final notices = <String>[];
     final deviceId = await _localStore.getOrCreateDeviceId(user.uid);
-    final keyPair = await _localStore.getOrCreateDeviceKeyPair(user.uid);
+    await _localStore.clearLegacyDeviceKeys(user.uid);
     final deviceMeta = await _readDeviceMeta();
 
     String? pushToken;
@@ -66,7 +65,6 @@ class DeviceRegistryService {
       user: user,
       deviceId: deviceId,
       deviceMeta: deviceMeta,
-      publicKey: keyPair.publicKey,
       pushToken: pushToken,
       notices: notices,
     );
@@ -76,7 +74,6 @@ class DeviceRegistryService {
       model: deviceMeta.model,
       platform: deviceMeta.platform,
       osVersion: deviceMeta.osVersion,
-      publicKey: keyPair.publicKey,
       pushToken: pushToken,
       notices: notices,
     );
@@ -103,7 +100,6 @@ class DeviceRegistryService {
     required User user,
     required String deviceId,
     required _DeviceMeta deviceMeta,
-    required String publicKey,
     required String? pushToken,
     required List<String> notices,
   }) async {
@@ -118,7 +114,6 @@ class DeviceRegistryService {
         user: user,
         deviceId: deviceId,
         deviceMeta: deviceMeta,
-        publicKey: publicKey,
         pushToken: pushToken,
       );
     } catch (error) {
@@ -164,7 +159,6 @@ class DeviceRegistryService {
     required User user,
     required String deviceId,
     required _DeviceMeta deviceMeta,
-    required String publicKey,
     required String? pushToken,
   }) {
     return _firestore.collection("devices").doc(deviceId).set(
@@ -176,7 +170,6 @@ class DeviceRegistryService {
         "model": deviceMeta.model,
         "os_version": deviceMeta.osVersion,
         if (pushToken != null && pushToken.isNotEmpty) "push_token": pushToken,
-        "public_key": publicKey,
         "created_at": FieldValue.serverTimestamp(),
         "last_seen_at": FieldValue.serverTimestamp(),
       },

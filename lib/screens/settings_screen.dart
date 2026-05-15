@@ -2,6 +2,7 @@ import "package:flutter/material.dart";
 import "package:provider/provider.dart";
 
 import "../core/app_controller.dart";
+import "../core/error_mapper.dart";
 import "../services/auth_service.dart";
 import "../services/backend_api.dart";
 
@@ -127,8 +128,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
       if (!mounted) {
         return;
       }
+      final strings = context.read<AppController>().strings;
       setState(() {
-        _error = error.toString();
+        _error = mapUserError(error, strings);
       });
     } finally {
       if (mounted) {
@@ -194,8 +196,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
       if (!mounted) {
         return;
       }
+      final strings = context.read<AppController>().strings;
       setState(() {
-        _error = error.toString();
+        _error = mapUserError(error, strings);
       });
     } finally {
       if (mounted) {
@@ -239,8 +242,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
       if (!mounted) {
         return;
       }
+      final strings = context.read<AppController>().strings;
       setState(() {
-        _error = error.toString();
+        _error = mapUserError(error, strings);
       });
     } finally {
       if (mounted) {
@@ -492,4 +496,3 @@ class _SecretInfoTile extends StatelessWidget {
     );
   }
 }
-

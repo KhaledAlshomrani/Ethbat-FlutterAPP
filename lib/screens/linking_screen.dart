@@ -3,6 +3,7 @@ import "package:mobile_scanner/mobile_scanner.dart";
 import "package:provider/provider.dart";
 
 import "../core/app_controller.dart";
+import "../core/error_mapper.dart";
 import "../models/app_models.dart";
 import "../services/auth_service.dart";
 import "../services/backend_api.dart";
@@ -69,8 +70,9 @@ class _LinkingScreenState extends State<LinkingScreen> {
       if (!mounted) {
         return;
       }
+      final strings = context.read<AppController>().strings;
       setState(() {
-        _error = error.toString();
+        _error = mapUserError(error, strings);
         if (fromScanner) {
           _scannerLocked = false;
         }

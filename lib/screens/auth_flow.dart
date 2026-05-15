@@ -2,14 +2,72 @@ import "package:flutter/material.dart";
 import "package:provider/provider.dart";
 
 import "../core/app_controller.dart";
+import "../core/error_mapper.dart";
 import "../core/app_theme.dart";
 import "../models/app_models.dart";
 import "../services/auth_service.dart";
 import "../services/backend_api.dart";
+import "../services/biometric_service.dart";
 import "../services/device_registry_service.dart";
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
+
+  Future<void> _openAuthFlow(
+    BuildContext context,
+    Widget page,
+  ) async {
+    final strings = context.read<AppController>().strings;
+    final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(
+              strings.biometricCheckRequiredTitle,
+            ),
+            content: Text(
+              strings.biometricPrecheckBody,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(strings.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(strings.ok),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+
+    if (!confirmed || !context.mounted) {
+      return;
+    }
+
+    final biometric = context.read<BiometricService>();
+    try {
+      await biometric.authenticateOrThrow(strings.biometricReason);
+    } on BiometricAuthException catch (error) {
+      if (!context.mounted) {
+        return;
+      }
+      final message = error.failure == BiometricAuthFailure.unavailable
+          ? strings.biometricUnavailableHelp
+          : strings.biometricFailed;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+      return;
+    }
+
+    if (!context.mounted) {
+      return;
+    }
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,13 +145,7 @@ class WelcomeScreen extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const LoginScreen(),
-                      ),
-                    );
-                  },
+                  onPressed: () => _openAuthFlow(context, const LoginScreen()),
                   child: Text(strings.login),
                 ),
               ),
@@ -101,13 +153,8 @@ class WelcomeScreen extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const RegisterScreen(),
-                      ),
-                    );
-                  },
+                  onPressed: () =>
+                      _openAuthFlow(context, const RegisterScreen()),
                   child: Text(strings.register),
                 ),
               ),
@@ -176,7 +223,6 @@ class _LoginScreenState extends State<LoginScreen> {
           model: bootstrap.model,
           osVersion: bootstrap.osVersion,
           pushToken: bootstrap.pushToken,
-          publicKey: bootstrap.publicKey,
         );
         await registryService.markPushTokenSynced(
           credential.user!,
@@ -192,7 +238,7 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
       setState(() {
-        _error = error.toString();
+        _error = mapUserError(error, strings);
       });
     } finally {
       if (mounted) {
@@ -320,7 +366,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
           model: bootstrap.model,
           osVersion: bootstrap.osVersion,
           pushToken: bootstrap.pushToken,
-          publicKey: bootstrap.publicKey,
         );
         await registryService.markPushTokenSynced(
           credential.user!,
@@ -356,7 +401,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         return;
       }
       setState(() {
-        _error = error.toString();
+        _error = mapUserError(error, strings);
       });
     } finally {
       if (mounted) {

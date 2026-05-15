@@ -2,6 +2,7 @@ import "package:flutter/material.dart";
 import "package:provider/provider.dart";
 
 import "../core/app_controller.dart";
+import "../core/error_mapper.dart";
 import "../models/app_models.dart";
 import "../services/auth_service.dart";
 import "../services/backend_api.dart";
@@ -40,8 +41,9 @@ class _IntegratorsScreenState extends State<IntegratorsScreen> {
       return items;
     } catch (error) {
       if (mounted) {
+        final strings = context.read<AppController>().strings;
         setState(() {
-          _error = error.toString();
+          _error = mapUserError(error, strings);
         });
       }
       rethrow;
@@ -93,14 +95,18 @@ class _IntegratorsScreenState extends State<IntegratorsScreen> {
     }
 
     final biometric = context.read<BiometricService>();
-    final passed = await biometric.authenticate(strings.biometricReason);
-    if (!passed) {
+    try {
+      await biometric.authenticateOrThrow(strings.biometricReason);
+    } on BiometricAuthException catch (error) {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(strings.biometricFailed)),
-      );
+      final message = error.failure == BiometricAuthFailure.unavailable
+          ? strings.biometricUnavailableHelp
+          : strings.biometricFailed;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
       return;
     }
 
@@ -125,7 +131,11 @@ class _IntegratorsScreenState extends State<IntegratorsScreen> {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("${strings.unlinkFailed} $error")),
+        SnackBar(
+          content: Text(
+            "${strings.unlinkFailed} ${mapUserError(error, strings)}",
+          ),
+        ),
       );
     } finally {
       if (mounted) {
@@ -164,7 +174,14 @@ class _IntegratorsScreenState extends State<IntegratorsScreen> {
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Text(_error ?? snapshot.error.toString()),
+                      child: Text(
+                        _error ??
+                            mapUserError(
+                              snapshot.error ??
+                                  Exception("failed to load integrators"),
+                              strings,
+                            ),
+                      ),
                     ),
                   ),
                 ],
@@ -235,4 +252,3 @@ class _IntegratorsScreenState extends State<IntegratorsScreen> {
     );
   }
 }
-
