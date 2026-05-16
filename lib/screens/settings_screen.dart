@@ -71,7 +71,26 @@ class SettingsScreen extends StatelessWidget {
                   ListTile(
                     leading: const Icon(Icons.logout_rounded),
                     title: Text(strings.signOut),
-                    onTap: () => context.read<AuthService>().signOut(),
+                    onTap: () async {
+                      final auth = context.read<AuthService>();
+                      final messenger = ScaffoldMessenger.of(context);
+                      final strings = context.read<AppController>().strings;
+                      try {
+                        await auth.signOut();
+                      } catch (error) {
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              mapUserError(
+                                error,
+                                strings,
+                                fallback: strings.signOutFailed,
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+                    },
                   ),
                 ],
               ),
@@ -129,6 +148,22 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
         return;
       }
       final strings = context.read<AppController>().strings;
+      if (error is ApiException && error.statusCode == 409) {
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(strings.recoveryAlreadyInitializedTitle),
+            content: Text(strings.recoveryAlreadyInitializedBody),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(strings.ok),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
       setState(() {
         _error = mapUserError(error, strings);
       });
@@ -355,21 +390,12 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: _initializing ? null : _initRecovery,
-                      icon: const Icon(Icons.security_rounded),
-                      label: Text(_initializing ? "..." : strings.initRecovery),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
                       onPressed: _regeneratingBackup ? null : _regenerateBackupCodes,
                       icon: const Icon(Icons.refresh_rounded),
                       label: Text(

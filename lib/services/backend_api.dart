@@ -210,6 +210,30 @@ class BackendApi {
     return RecoveryKeyResult.fromJson(json);
   }
 
+  Future<void> verifyRecoveryKey({
+    required String token,
+    required String recoveryKey,
+    required String deviceId,
+    required String platform,
+    required String model,
+    required String osVersion,
+    String? pushToken,
+  }) async {
+    await _request(
+      method: "POST",
+      path: "/security/verify-recovery-key",
+      token: token,
+      body: {
+        "recovery_key": recoveryKey,
+        "device_id": deviceId,
+        "platform": platform,
+        "model": model,
+        "os_version": osVersion,
+        "push_token": pushToken ?? "",
+      },
+    );
+  }
+
   Future<Map<String, dynamic>> _request({
     required String method,
     required String path,

@@ -216,11 +216,10 @@ class _IntegratorsScreenState extends State<IntegratorsScreen> {
                             title: Text(
                               item.integratorName ??
                                   item.integratorId ??
-                                  item.linkId,
-                            ),
-                            subtitle: Text(
-                              "ID: ${item.linkId}",
-                              style: theme.textTheme.bodySmall,
+                                  strings.pick(
+                                    "Linked website",
+                                    "\u0645\u0648\u0642\u0639 \u0645\u0631\u062a\u0628\u0637",
+                                  ),
                             ),
                             trailing: _busyLinkId == item.linkId
                                 ? const SizedBox(

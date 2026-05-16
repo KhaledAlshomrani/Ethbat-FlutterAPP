@@ -252,8 +252,6 @@ class _LinkingScreenState extends State<LinkingScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(_result!.message),
-                      const SizedBox(height: 8),
-                      SelectableText(_result!.linkId),
                     ],
                   ),
                 ),

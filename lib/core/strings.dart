@@ -1,33 +1,34 @@
-class Strings {
+﻿class Strings {
   const Strings({required this.isArabic});
 
   final bool isArabic;
 
   String pick(String en, String ar) => isArabic ? ar : en;
 
-  String get appTitle => pick("Ethbat", "إثبات");
+  String get appTitle => pick("Ethbat", "\u0625\u062b\u0628\u0627\u062a");
   String get tagline => pick(
         "Tap-to-approve authentication.",
-        "مصادقة بالضغط للموافقة على تسجيل الدخول.",
+        "\u0645\u0635\u0627\u062f\u0642\u0629 \u0628\u0627\u0644\u0636\u063a\u0637 \u0644\u0644\u0645\u0648\u0627\u0641\u0642\u0629 \u0639\u0644\u0649 \u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u062e\u0648\u0644.",
       );
-  String get login => pick("Login", "تسجيل الدخول");
-  String get register => pick("Register", "إنشاء حساب");
-  String get email => pick("Email", "البريد الإلكتروني");
-  String get password => pick("Password", "كلمة المرور");
-  String get firstName => pick("First name", "الاسم الأول");
-  String get lastName => pick("Last name", "اسم العائلة");
-  String get createAccount => pick("Create account", "إنشاء الحساب");
-  String get home => pick("Home", "الرئيسية");
-  String get link => pick("Link", "الربط");
-  String get settings => pick("Settings", "الإعدادات");
-  String get accountSettings => pick("Account settings", "إعدادات الحساب");
-  String get recentActivity => pick("Recent activity", "النشاط الأخير");
-  String get challengeWaiting => pick("Pending request", "طلب معلق");
-  String get approve => pick("Approve", "موافقة");
-  String get deny => pick("Deny", "رفض");
+  String get login => pick("Login", "\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u062e\u0648\u0644");
+  String get register => pick("Register", "\u0625\u0646\u0634\u0627\u0621 \u062d\u0633\u0627\u0628");
+  String get email => pick("Email", "\u0627\u0644\u0628\u0631\u064a\u062f \u0627\u0644\u0625\u0644\u0643\u062a\u0631\u0648\u0646\u064a");
+  String get password => pick("Password", "\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631");
+  String get firstName => pick("First name", "\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0623\u0648\u0644");
+  String get lastName => pick("Last name", "\u0627\u0633\u0645 \u0627\u0644\u0639\u0627\u0626\u0644\u0629");
+  String get createAccount => pick("Create account", "\u0625\u0646\u0634\u0627\u0621 \u0627\u0644\u062d\u0633\u0627\u0628");
+  String get home => pick("Home", "\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629");
+  String get link => pick("Link", "\u0627\u0644\u0631\u0628\u0637");
+  String get settings => pick("Settings", "\u0627\u0644\u0625\u0639\u062f\u0627\u062f\u0627\u062a");
+  String get accountSettings => pick("Account settings", "\u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u062d\u0633\u0627\u0628");
+  String get recentActivity => pick("Recent activity", "\u0627\u0644\u0646\u0634\u0627\u0637 \u0627\u0644\u0623\u062e\u064a\u0631");
+  String get challengeWaiting => pick("Pending request", "\u0637\u0644\u0628 \u0645\u0639\u0644\u0642");
+  String get approve => pick("Approve", "\u0645\u0648\u0627\u0641\u0642\u0629");
+  String get deny => pick("Deny", "\u0631\u0641\u0636");
+
   String get biometricReason => pick(
         "Verify with biometrics to confirm this action.",
-        "تحقق بالبصمة أو الوجه لتأكيد العملية.",
+        "\u062a\u062d\u0642\u0642 \u0628\u0627\u0644\u0628\u0635\u0645\u0629 \u0623\u0648 \u0627\u0644\u0648\u062c\u0647 \u0644\u062a\u0623\u0643\u064a\u062f \u0627\u0644\u0639\u0645\u0644\u064a\u0629.",
       );
   String get biometricCheckRequiredTitle => pick(
         "Biometric Check Required",
@@ -42,160 +43,126 @@ class Strings {
         "Biometric authentication is unavailable on this device. Please enable fingerprint or face unlock in your phone settings.",
         "\u0627\u0644\u062a\u062d\u0642\u0642 \u0627\u0644\u062d\u064a\u0648\u064a \u063a\u064a\u0631 \u0645\u062a\u0627\u062d \u0639\u0644\u0649 \u0647\u0630\u0627 \u0627\u0644\u062c\u0647\u0627\u0632. \u064a\u0631\u062c\u0649 \u062a\u0641\u0639\u064a\u0644 \u0628\u0635\u0645\u0629 \u0627\u0644\u0625\u0635\u0628\u0639 \u0623\u0648 \u0641\u062a\u062d \u0627\u0644\u0648\u062c\u0647 \u0645\u0646 \u0625\u0639\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u0647\u0627\u062a\u0641.",
       );
-  String get linkWebsite => pick("Link a website", "ربط موقع");
-  String get linkedIntegrators => pick("Linked integrators", "المواقع المرتبطة");
+
+  String get linkWebsite => pick("Link a website", "\u0631\u0628\u0637 \u0645\u0648\u0642\u0639");
+  String get linkedIntegrators => pick("Linked integrators", "\u0627\u0644\u0645\u0648\u0627\u0642\u0639 \u0627\u0644\u0645\u0631\u062a\u0628\u0637\u0629");
   String get noLinkedIntegrators => pick(
         "No linked integrators yet.",
-        "لا توجد مواقع مرتبطة حتى الآن.",
+        "\u0644\u0627 \u062a\u0648\u062c\u062f \u0645\u0648\u0627\u0642\u0639 \u0645\u0631\u062a\u0628\u0637\u0629 \u062d\u062a\u0649 \u0627\u0644\u0622\u0646.",
       );
-  String get unlink => pick("Remove link", "إلغاء الربط");
-  String get addLink => pick("Add link", "إضافة ربط");
-  String get unlinkConfirmTitle =>
-      pick("Remove this integrator link?", "هل تريد إلغاء هذا الربط؟");
+  String get unlink => pick("Remove link", "\u0625\u0644\u063a\u0627\u0621 \u0627\u0644\u0631\u0628\u0637");
+  String get addLink => pick("Add link", "\u0625\u0636\u0627\u0641\u0629 \u0631\u0628\u0637");
+  String get unlinkConfirmTitle => pick("Remove this integrator link?", "\u0647\u0644 \u062a\u0631\u064a\u062f \u0625\u0644\u063a\u0627\u0621 \u0647\u0630\u0627 \u0627\u0644\u0631\u0628\u0637\u061f");
   String get unlinkConfirmBody => pick(
         "You can re-link it later from the plus button.",
-        "يمكنك إعادة الربط لاحقاً من زر الإضافة.",
+        "\u064a\u0645\u0643\u0646\u0643 \u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0631\u0628\u0637 \u0644\u0627\u062d\u0642\u0627\u064b \u0645\u0646 \u0632\u0631 \u0627\u0644\u0625\u0636\u0627\u0641\u0629.",
       );
-  String get cancel => pick("Cancel", "إلغاء");
-  String get confirm => pick("Confirm", "تأكيد");
-  String get unlinkSuccess => pick("Link removed.", "تم إلغاء الربط.");
-  String get unlinkFailed => pick("Could not remove link.", "تعذر إلغاء الربط.");
-  String get biometricFailed => pick(
-        "Biometric verification failed.",
-        "فشل التحقق الحيوي.",
-      );
-  String get scanQr => pick("Scan QR code", "مسح رمز QR");
-  String get use6DigitCode =>
-      pick("Use 6-digit code", "استخدام الرمز المكون من 6 أرقام");
-  String get code6Digit => pick("6-digit code", "رمز 6 أرقام");
-  String get submit => pick("Submit", "إرسال");
-  String get language => pick("Language", "اللغة");
+  String get cancel => pick("Cancel", "\u0625\u0644\u063a\u0627\u0621");
+  String get confirm => pick("Confirm", "\u062a\u0623\u0643\u064a\u062f");
+  String get unlinkSuccess => pick("Link removed.", "\u062a\u0645 \u0625\u0644\u063a\u0627\u0621 \u0627\u0644\u0631\u0628\u0637.");
+  String get unlinkFailed => pick("Could not remove link.", "\u062a\u0639\u0630\u0631 \u0625\u0644\u063a\u0627\u0621 \u0627\u0644\u0631\u0628\u0637.");
+  String get biometricFailed => pick("Biometric verification failed.", "\u0641\u0634\u0644 \u0627\u0644\u062a\u062d\u0642\u0642 \u0627\u0644\u062d\u064a\u0648\u064a.");
+
+  String get scanQr => pick("Scan QR code", "\u0645\u0633\u062d \u0631\u0645\u0632 QR");
+  String get use6DigitCode => pick("Use 6-digit code", "\u0627\u0633\u062a\u062e\u062f\u0627\u0645 \u0627\u0644\u0631\u0645\u0632 \u0627\u0644\u0645\u0643\u0648\u0646 \u0645\u0646 6 \u0623\u0631\u0642\u0627\u0645");
+  String get code6Digit => pick("6-digit code", "\u0631\u0645\u0632 6 \u0623\u0631\u0642\u0627\u0645");
+  String get submit => pick("Submit", "\u0625\u0631\u0633\u0627\u0644");
+  String get language => pick("Language", "\u0627\u0644\u0644\u063a\u0629");
   String get english => pick("English", "English");
-  String get arabic => pick("Arabic", "العربية");
-  String get welcomeAlertsTitle =>
-      pick("Instant challenge alerts", "تنبيهات التحدي الفورية");
+  String get arabic => pick("Arabic", "\u0627\u0644\u0639\u0631\u0628\u064a\u0629");
+
+  String get welcomeAlertsTitle => pick("Instant challenge alerts", "\u062a\u0646\u0628\u064a\u0647\u0627\u062a \u0627\u0644\u062a\u062d\u062f\u064a \u0627\u0644\u0641\u0648\u0631\u064a\u0629");
   String get welcomeAlertsSubtitle => pick(
         "Get notified as soon as a login request reaches your account.",
-        "تصلك إشعارات مباشرة عند وصول طلب تسجيل دخول إلى حسابك.",
+        "\u062a\u0635\u0644\u0643 \u0625\u0634\u0639\u0627\u0631\u0627\u062a \u0645\u0628\u0627\u0634\u0631\u0629 \u0639\u0646\u062f \u0648\u0635\u0648\u0644 \u0637\u0644\u0628 \u062a\u0633\u062c\u064a\u0644 \u062f\u062e\u0648\u0644 \u0625\u0644\u0649 \u062d\u0633\u0627\u0628\u0643.",
       );
-  String get welcomeBiometricTitle =>
-      pick("Biometric approval", "الموافقة عبر التحقق الحيوي");
+  String get welcomeBiometricTitle => pick("Biometric approval", "\u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629 \u0639\u0628\u0631 \u0627\u0644\u062a\u062d\u0642\u0642 \u0627\u0644\u062d\u064a\u0648\u064a");
   String get welcomeBiometricSubtitle => pick(
         "Every approve or deny action is gated through device biometrics.",
-        "كل عملية موافقة أو رفض تتطلب التحقق بالبصمة أو الوجه.",
+        "\u0643\u0644 \u0639\u0645\u0644\u064a\u0629 \u0645\u0648\u0627\u0641\u0642\u0629 \u0623\u0648 \u0631\u0641\u0636 \u062a\u062a\u0637\u0644\u0628 \u0627\u0644\u062a\u062d\u0642\u0642 \u0628\u0627\u0644\u0628\u0635\u0645\u0629 \u0623\u0648 \u0627\u0644\u0648\u062c\u0647.",
       );
-  String get welcomeQrTitle =>
-      pick("QR and code linking", "الربط عبر QR أو الرمز");
+  String get welcomeQrTitle => pick("QR and code linking", "\u0627\u0644\u0631\u0628\u0637 \u0639\u0628\u0631 QR \u0623\u0648 \u0627\u0644\u0631\u0645\u0632");
   String get welcomeQrSubtitle => pick(
         "Connect a website by scanning or typing the 6-digit fallback code.",
-        "اربط الموقع عبر مسح رمز QR أو إدخال رمز احتياطي من 6 أرقام.",
+        "\u0627\u0631\u0628\u0637 \u0627\u0644\u0645\u0648\u0642\u0639 \u0639\u0628\u0631 \u0645\u0633\u062d \u0631\u0645\u0632 QR \u0623\u0648 \u0625\u062f\u062e\u0627\u0644 \u0631\u0645\u0632 \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0645\u0646 6 \u0623\u0631\u0642\u0627\u0645.",
       );
-  String get backendBaseUrl => pick("Backend base URL", "رابط الخادم");
-  String get syncDevice => pick("Sync device profile", "مزامنة الجهاز");
-  String get signOut => pick("Sign out", "تسجيل الخروج");
-  String get recoveryCenter => pick("Recovery and fallback", "الاسترداد وحلول الطوارئ");
-  String get backupCodes => pick("Backup codes", "رموز النسخ الاحتياطي");
-  String get recoveryKey => pick("Recovery key", "مفتاح الاسترداد");
+
+  String get backendBaseUrl => pick("Backend base URL", "\u0631\u0627\u0628\u0637 \u0627\u0644\u062e\u0627\u062f\u0645");
+  String get syncDevice => pick("Sync device profile", "\u0645\u0632\u0627\u0645\u0646\u0629 \u0627\u0644\u062c\u0647\u0627\u0632");
+  String get signOut => pick("Sign out", "\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062e\u0631\u0648\u062c");
+
+  String get recoveryCenter => pick("Recovery and fallback", "\u0627\u0644\u0627\u0633\u062a\u0631\u062f\u0627\u062f \u0648\u062d\u0644\u0648\u0644 \u0627\u0644\u0637\u0648\u0627\u0631\u0626");
+  String get backupCodes => pick("Backup codes", "\u0631\u0645\u0648\u0632 \u0627\u0644\u0646\u0633\u062e \u0627\u0644\u0627\u062d\u062a\u064a\u0627\u0637\u064a");
+  String get recoveryKey => pick("Recovery key", "\u0645\u0641\u062a\u0627\u062d \u0627\u0644\u0627\u0633\u062a\u0631\u062f\u0627\u062f");
   String get backupCodesHelp => pick(
         "Use one backup code when you cannot approve from your phone. Each code works once.",
-        "استخدم رمز نسخ احتياطي عند تعذر الموافقة من الهاتف. كل رمز يُستخدم مرة واحدة.",
+        "\u0627\u0633\u062a\u062e\u062f\u0645 \u0631\u0645\u0632 \u0646\u0633\u062e \u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0639\u0646\u062f \u062a\u0639\u0630\u0631 \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629 \u0645\u0646 \u0627\u0644\u0647\u0627\u062a\u0641. \u0643\u0644 \u0631\u0645\u0632 \u064a\u064f\u0633\u062a\u062e\u062f\u0645 \u0645\u0631\u0629 \u0648\u0627\u062d\u062f\u0629.",
       );
   String get recoveryKeyHelp => pick(
         "Use the recovery key to recover access on a new phone. Keep it private and offline.",
-        "استخدم مفتاح الاسترداد لاستعادة الوصول على هاتف جديد. احفظه بشكل خاص وخارج التطبيق.",
+        "\u0627\u0633\u062a\u062e\u062f\u0645 \u0645\u0641\u062a\u0627\u062d \u0627\u0644\u0627\u0633\u062a\u0631\u062f\u0627\u062f \u0644\u0627\u0633\u062a\u0639\u0627\u062f\u0629 \u0627\u0644\u0648\u0635\u0648\u0644 \u0639\u0644\u0649 \u0647\u0627\u062a\u0641 \u062c\u062f\u064a\u062f. \u0627\u062d\u0641\u0638\u0647 \u0628\u0634\u0643\u0644 \u062e\u0627\u0635 \u0648\u062e\u0627\u0631\u062c \u0627\u0644\u062a\u0637\u0628\u064a\u0642.",
       );
-  String get initRecovery => pick(
-        "Generate backup and recovery codes",
-        "إنشاء رموز النسخ الاحتياطي ومفتاح الاسترداد",
+  String get recoveryKeyLoginTitle => pick(
+        "Verify recovery key",
+        "\u062a\u062d\u0642\u0642 \u0645\u0646 \u0645\u0641\u062a\u0627\u062d \u0627\u0644\u0627\u0633\u062a\u0631\u062f\u0627\u062f",
       );
-  String get regenerateBackupCodes => pick(
-        "Regenerate backup codes",
-        "إعادة توليد رموز النسخ الاحتياطي",
+  String get recoveryKeyLoginBody => pick(
+        "After email and password, enter your recovery key to finish login on this device.",
+        "\u0628\u0639\u062f \u0627\u0644\u0628\u0631\u064a\u062f \u0648\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631\u060c \u0623\u062f\u062e\u0644 \u0645\u0641\u062a\u0627\u062d \u0627\u0644\u0627\u0633\u062a\u0631\u062f\u0627\u062f \u0644\u0625\u0643\u0645\u0627\u0644 \u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u0639\u0644\u0649 \u0647\u0630\u0627 \u0627\u0644\u062c\u0647\u0627\u0632.",
       );
-  String get regenerateRecoveryKey => pick(
-        "Regenerate recovery key",
-        "إعادة توليد مفتاح الاسترداد",
+  String get verifyRecoveryKeyAction => pick(
+        "Verify key",
+        "\u062a\u062d\u0642\u0642 \u0645\u0646 \u0627\u0644\u0645\u0641\u062a\u0627\u062d",
       );
-  String get securityActionConfirm => pick(
-        "Confirm security action",
-        "تأكيد إجراء أمني",
+  String get recoveryKeyRequiredToContinue => pick(
+        "Recovery key verification is required to continue.",
+        "\u064a\u062c\u0628 \u0627\u0644\u062a\u062d\u0642\u0642 \u0628\u0645\u0641\u062a\u0627\u062d \u0627\u0644\u0627\u0633\u062a\u0631\u062f\u0627\u062f \u0644\u0644\u0645\u062a\u0627\u0628\u0639\u0629.",
       );
-  String get securityActionWarning => pick(
-        "Old secrets will stop working after regeneration.",
-        "الأسرار القديمة ستتوقف عن العمل بعد إعادة التوليد.",
+
+  String get initRecovery => pick("Generate backup and recovery codes", "\u0625\u0646\u0634\u0627\u0621 \u0631\u0645\u0648\u0632 \u0627\u0644\u0646\u0633\u062e \u0627\u0644\u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0648\u0645\u0641\u062a\u0627\u062d \u0627\u0644\u0627\u0633\u062a\u0631\u062f\u0627\u062f");
+  String get regenerateBackupCodes => pick("Regenerate backup codes", "\u0625\u0639\u0627\u062f\u0629 \u062a\u0648\u0644\u064a\u062f \u0631\u0645\u0648\u0632 \u0627\u0644\u0646\u0633\u062e \u0627\u0644\u0627\u062d\u062a\u064a\u0627\u0637\u064a");
+  String get regenerateRecoveryKey => pick("Regenerate recovery key", "\u0625\u0639\u0627\u062f\u0629 \u062a\u0648\u0644\u064a\u062f \u0645\u0641\u062a\u0627\u062d \u0627\u0644\u0627\u0633\u062a\u0631\u062f\u0627\u062f");
+  String get securityActionConfirm => pick("Confirm security action", "\u062a\u0623\u0643\u064a\u062f \u0625\u062c\u0631\u0627\u0621 \u0623\u0645\u0646\u064a");
+  String get securityActionWarning => pick("Old secrets will stop working after regeneration.", "\u0627\u0644\u0623\u0633\u0631\u0627\u0631 \u0627\u0644\u0642\u062f\u064a\u0645\u0629 \u0633\u062a\u062a\u0648\u0642\u0641 \u0639\u0646 \u0627\u0644\u0639\u0645\u0644 \u0628\u0639\u062f \u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u062a\u0648\u0644\u064a\u062f.");
+  String get recoveryNotReady => pick("Regeneration and phone transfer still need backend support.", "\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u062a\u0648\u0644\u064a\u062f \u0648\u0646\u0642\u0644 \u0627\u0644\u0647\u0627\u062a\u0641 \u0645\u0627 \u0632\u0627\u0644\u0627 \u064a\u062d\u062a\u0627\u062c\u0627\u0646 \u062f\u0639\u0645\u0627\u064b \u0645\u0646 \u0627\u0644\u062e\u0627\u062f\u0645.");
+  String get recoveryAlreadyInitializedTitle => pick("Recovery already set up", "\u062a\u0645 \u0625\u0639\u062f\u0627\u062f \u0627\u0644\u0627\u0633\u062a\u0631\u062f\u0627\u062f \u0645\u0633\u0628\u0642\u0627\u064b");
+  String get recoveryAlreadyInitializedBody => pick(
+        "Backup codes and a recovery key already exist for this account. Use the regenerate buttons below if you need new ones.",
+        "\u0631\u0645\u0648\u0632 \u0627\u0644\u0646\u0633\u062e \u0627\u0644\u0627\u062d\u062a\u064a\u0627\u0637\u064a \u0648\u0645\u0641\u062a\u0627\u062d \u0627\u0644\u0627\u0633\u062a\u0631\u062f\u0627\u062f \u0645\u0648\u062c\u0648\u062f\u0627\u0646 \u0645\u0633\u0628\u0642\u0627\u064b \u0644\u0647\u0630\u0627 \u0627\u0644\u062d\u0633\u0627\u0628. \u0627\u0633\u062a\u062e\u062f\u0645 \u0623\u0632\u0631\u0627\u0631 \u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u062a\u0648\u0644\u064a\u062f \u0628\u0627\u0644\u0623\u0633\u0641\u0644 \u0625\u0630\u0627 \u0627\u062d\u062a\u062c\u062a \u0642\u064a\u0645\u0627\u064b \u062c\u062f\u064a\u062f\u0629.",
       );
-  String get recoveryNotReady => pick(
-        "Regeneration and phone transfer still need backend support.",
-        "إعادة التوليد ونقل الهاتف ما زالا يحتاجان دعماً من الخادم.",
-      );
-  String get devicePolicy => pick(
-        "One active device per account",
-        "جهاز نشط واحد لكل حساب",
-      );
-  String get pullToRefresh => pick(
-        "Pull to refresh challenge state.",
-        "اسحب للتحديث.",
-      );
-  String get noActivity => pick(
-        "No challenge history yet.",
-        "لا يوجد سجل محاولات بعد.",
-      );
-  String get activityRefreshStale => pick(
-        "Could not refresh activity. Showing last known data.",
-        "تعذر تحديث النشاط. يتم عرض آخر بيانات معروفة.",
-      );
-  String get activityRefreshFailed => pick(
-        "Could not load activity right now. Check your connection and pull to refresh.",
-        "تعذر تحميل النشاط حالياً. تحقق من الاتصال واسحب للتحديث.",
-      );
-  String get differentCountryWarning => pick(
-        "Warning: Login request appears from a different country than your usual country.",
-        "تحذير: طلب تسجيل الدخول يبدو من دولة مختلفة عن دولتك المعتادة.",
-      );
-  String get noPendingChallenge => pick(
-        "No live request right now.",
-        "لا يوجد طلب مباشر حالياً.",
-      );
-  String get savedNow => pick(
-        "Save these now. They will not be shown again.",
-        "احفظ هذه القيم الآن، لن تظهر مرة أخرى.",
-      );
-  String get statusApproved => pick("Approved", "تمت الموافقة");
-  String get statusDenied => pick("Denied", "تم الرفض");
-  String get statusPending => pick("Pending", "معلق");
-  String get statusExpired => pick("Expired", "منتهي");
-  String get model => pick("Model", "الطراز");
-  String get deviceId => pick("Device ID", "معرف الجهاز");
-  String get pushToken => pick("Push token", "رمز الإشعارات");
-  String get notices => pick("Bootstrap notices", "ملاحظات التهيئة");
-  String get upcoming => pick("Upcoming", "قريباً");
-  String get invalidForm => pick(
-        "Please complete the required fields.",
-        "أكمل الحقول المطلوبة.",
-      );
-  String get copiedHint => pick(
-        "Store these secrets outside the app.",
-        "احفظ هذه القيم خارج التطبيق.",
-      );
-  String get doneSaved => pick("I saved them", "تم الحفظ");
-  String challengeFrom(String name) => pick(
-        "Sign-in request from $name",
-        "طلب دخول من $name",
-      );
-  String originCountry(String country) => pick(
-        "Origin country: $country",
-        "بلد المحاولة: $country",
-      );
-  String riskLevel(int level) => pick(
-        "Risk level $level",
-        "مستوى الخطورة $level",
-      );
-  String backendTodo(String label) => pick(
-        "$label is blocked until the backend endpoint exists.",
-        "$label متوقف حتى يتوفر المسار في الخادم.",
-      );
+
+  String get devicePolicy => pick("One active device per account", "\u062c\u0647\u0627\u0632 \u0646\u0634\u0637 \u0648\u0627\u062d\u062f \u0644\u0643\u0644 \u062d\u0633\u0627\u0628");
+  String get pullToRefresh => pick("Pull to refresh challenge state.", "\u0627\u0633\u062d\u0628 \u0644\u0644\u062a\u062d\u062f\u064a\u062b.");
+  String get noActivity => pick("No challenge history yet.", "\u0644\u0627 \u064a\u0648\u062c\u062f \u0633\u062c\u0644 \u0645\u062d\u0627\u0648\u0644\u0627\u062a \u0628\u0639\u062f.");
+  String get activityRefreshStale => pick("Could not refresh activity. Showing last known data.", "\u062a\u0639\u0630\u0631 \u062a\u062d\u062f\u064a\u062b \u0627\u0644\u0646\u0634\u0627\u0637. \u064a\u062a\u0645 \u0639\u0631\u0636 \u0622\u062e\u0631 \u0628\u064a\u0627\u0646\u0627\u062a \u0645\u0639\u0631\u0648\u0641\u0629.");
+  String get activityRefreshFailed => pick("Could not load activity right now. Check your connection and pull to refresh.", "\u062a\u0639\u0630\u0631 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0646\u0634\u0627\u0637 \u062d\u0627\u0644\u064a\u0627\u064b. \u062a\u062d\u0642\u0642 \u0645\u0646 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u0648\u0627\u0633\u062d\u0628 \u0644\u0644\u062a\u062d\u062f\u064a\u062b.");
+  String get differentCountryWarning => pick("Warning: Login request appears from a different country than your usual country.", "\u062a\u062d\u0630\u064a\u0631: \u0637\u0644\u0628 \u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u064a\u0628\u062f\u0648 \u0645\u0646 \u062f\u0648\u0644\u0629 \u0645\u062e\u062a\u0644\u0641\u0629 \u0639\u0646 \u062f\u0648\u0644\u062a\u0643 \u0627\u0644\u0645\u0639\u062a\u0627\u062f\u0629.");
+  String get noPendingChallenge => pick("No live request right now.", "\u0644\u0627 \u064a\u0648\u062c\u062f \u0637\u0644\u0628 \u0645\u0628\u0627\u0634\u0631 \u062d\u0627\u0644\u064a\u0627\u064b.");
+  String get reviewRequest => pick("Review request", "\u0631\u0627\u062c\u0639 \u0627\u0644\u0637\u0644\u0628");
+  String get loadMore => pick("Load more", "\u0639\u0631\u0636 \u0627\u0644\u0645\u0632\u064a\u062f");
+  String get savedNow => pick("Save these now. They will not be shown again.", "\u0627\u062d\u0641\u0638 \u0647\u0630\u0647 \u0627\u0644\u0642\u064a\u0645 \u0627\u0644\u0622\u0646\u060c \u0644\u0646 \u062a\u0638\u0647\u0631 \u0645\u0631\u0629 \u0623\u062e\u0631\u0649.");
+
+  String get statusApproved => pick("Approved", "\u062a\u0645\u062a \u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629");
+  String get statusDenied => pick("Denied", "\u062a\u0645 \u0627\u0644\u0631\u0641\u0636");
+  String get statusPending => pick("Pending", "\u0645\u0639\u0644\u0642");
+  String get statusExpired => pick("Expired", "\u0645\u0646\u062a\u0647\u064a");
+
+  String get model => pick("Model", "\u0627\u0644\u0637\u0631\u0627\u0632");
+  String get deviceId => pick("Device ID", "\u0645\u0639\u0631\u0641 \u0627\u0644\u062c\u0647\u0627\u0632");
+  String get pushToken => pick("Push token", "\u0631\u0645\u0632 \u0627\u0644\u0625\u0634\u0639\u0627\u0631\u0627\u062a");
+  String get notices => pick("Bootstrap notices", "\u0645\u0644\u0627\u062d\u0638\u0627\u062a \u0627\u0644\u062a\u0647\u064a\u0626\u0629");
+  String get upcoming => pick("Upcoming", "\u0642\u0631\u064a\u0628\u0627\u064b");
+
+  String get requiredField => pick("This field is required.", "\u0647\u0630\u0627 \u0627\u0644\u062d\u0642\u0644 \u0645\u0637\u0644\u0648\u0628.");
+  String get invalidEmailAddress => pick("Please enter a valid email address.", "\u064a\u0631\u062c\u0649 \u0625\u062f\u062e\u0627\u0644 \u0628\u0631\u064a\u062f \u0625\u0644\u0643\u062a\u0631\u0648\u0646\u064a \u0635\u062d\u064a\u062d.");
+  String passwordMinLength(int length) => pick("Password must be at least $length characters.", "\u064a\u062c\u0628 \u0623\u0646 \u062a\u0643\u0648\u0646 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 $length \u0623\u062d\u0631\u0641 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644.");
+  String get invalidForm => pick("Please complete the required fields.", "\u0623\u0643\u0645\u0644 \u0627\u0644\u062d\u0642\u0648\u0644 \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629.");
+  String get signOutFailed => pick("Could not sign out right now. Please try again.", "\u062a\u0639\u0630\u0631 \u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062e\u0631\u0648\u062c \u062d\u0627\u0644\u064a\u0627\u064b. \u064a\u0631\u062c\u0649 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629 \u0645\u0631\u0629 \u0623\u062e\u0631\u0649.");
+  String get copiedHint => pick("Store these secrets outside the app.", "\u0627\u062d\u0641\u0638 \u0647\u0630\u0647 \u0627\u0644\u0642\u064a\u0645 \u062e\u0627\u0631\u062c \u0627\u0644\u062a\u0637\u0628\u064a\u0642.");
+  String get doneSaved => pick("I saved them", "\u062a\u0645 \u0627\u0644\u062d\u0641\u0638");
+
+  String challengeFrom(String name) => pick("Sign-in request from $name", "\u0637\u0644\u0628 \u062f\u062e\u0648\u0644 \u0645\u0646 $name");
+  String originCountry(String country) => pick("Origin country: $country", "\u0628\u0644\u062f \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629: $country");
+  String riskLevel(int level) => pick("Risk level $level", "\u0645\u0633\u062a\u0648\u0649 \u0627\u0644\u062e\u0637\u0648\u0631\u0629 $level");
+  String backendTodo(String label) => pick("$label is blocked until the backend endpoint exists.", "$label \u0645\u062a\u0648\u0642\u0641 \u062d\u062a\u0649 \u064a\u062a\u0648\u0641\u0631 \u0627\u0644\u0645\u0633\u0627\u0631 \u0641\u064a \u0627\u0644\u062e\u0627\u062f\u0645.");
 }
-
-
-
-

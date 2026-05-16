@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:flutter/material.dart";
 import "package:provider/provider.dart";
 
@@ -180,6 +182,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _submitting = false;
   String? _error;
+  final RegExp _emailPattern = RegExp(r"^[^@\s]+@[^@\s]+\.[^@\s]+$");
 
   @override
   void dispose() {
@@ -193,9 +196,6 @@ class _LoginScreenState extends State<LoginScreen> {
     final registryService = context.read<DeviceRegistryService>();
     final backendApi = context.read<BackendApi>();
     if (!_formKey.currentState!.validate()) {
-      setState(() {
-        _error = strings.invalidForm;
-      });
       return;
     }
 
@@ -204,8 +204,8 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
 
+    final auth = context.read<AuthService>();
     try {
-      final auth = context.read<AuthService>();
       final credential = await auth.signIn(
         email: _emailController.text,
         password: _passwordController.text,
@@ -214,6 +214,23 @@ class _LoginScreenState extends State<LoginScreen> {
         final bootstrap = await registryService.ensureBootstrapped(
           credential.user!,
         );
+        final verified = await Navigator.of(context).push<bool>(
+              MaterialPageRoute<bool>(
+                builder: (_) => _RecoveryKeyVerifyScreen(
+                  bootstrap: bootstrap,
+                ),
+              ),
+            ) ??
+            false;
+        if (!verified) {
+          if (mounted) {
+            setState(() {
+              _error = strings.recoveryKeyRequiredToContinue;
+            });
+          }
+          await auth.signOut();
+          return;
+        }
         final token = await auth.idToken();
         await backendApi.registerDevice(
           token: token,
@@ -263,18 +280,28 @@ class _LoginScreenState extends State<LoginScreen> {
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
               decoration: InputDecoration(labelText: strings.email),
-              validator: (value) => (value == null || value.trim().isEmpty)
-                  ? strings.invalidForm
-                  : null,
+              validator: (value) {
+                final normalized = value?.trim() ?? "";
+                if (normalized.isEmpty) {
+                  return strings.requiredField;
+                }
+                if (!_emailPattern.hasMatch(normalized)) {
+                  return strings.invalidEmailAddress;
+                }
+                return null;
+              },
             ),
             const SizedBox(height: 14),
             TextFormField(
               controller: _passwordController,
               obscureText: true,
               decoration: InputDecoration(labelText: strings.password),
-              validator: (value) => (value == null || value.length < 6)
-                  ? strings.invalidForm
-                  : null,
+              validator: (value) {
+                if ((value ?? "").trim().isEmpty) {
+                  return strings.requiredField;
+                }
+                return null;
+              },
             ),
             if (_error != null) ...[
               const SizedBox(height: 14),
@@ -311,6 +338,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool _submitting = false;
   String? _error;
+  final RegExp _emailPattern = RegExp(r"^[^@\s]+@[^@\s]+\.[^@\s]+$");
 
   @override
   void dispose() {
@@ -326,9 +354,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final registryService = context.read<DeviceRegistryService>();
     final backendApi = context.read<BackendApi>();
     if (!_formKey.currentState!.validate()) {
-      setState(() {
-        _error = strings.invalidForm;
-      });
       return;
     }
 
@@ -426,7 +451,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               controller: _firstNameController,
               decoration: InputDecoration(labelText: strings.firstName),
               validator: (value) => (value == null || value.trim().isEmpty)
-                  ? strings.invalidForm
+                  ? strings.requiredField
                   : null,
             ),
             const SizedBox(height: 14),
@@ -439,18 +464,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
               decoration: InputDecoration(labelText: strings.email),
-              validator: (value) => (value == null || value.trim().isEmpty)
-                  ? strings.invalidForm
-                  : null,
+              validator: (value) {
+                final normalized = value?.trim() ?? "";
+                if (normalized.isEmpty) {
+                  return strings.requiredField;
+                }
+                if (!_emailPattern.hasMatch(normalized)) {
+                  return strings.invalidEmailAddress;
+                }
+                return null;
+              },
             ),
             const SizedBox(height: 14),
             TextFormField(
               controller: _passwordController,
               obscureText: true,
               decoration: InputDecoration(labelText: strings.password),
-              validator: (value) => (value == null || value.length < 6)
-                  ? strings.invalidForm
-                  : null,
+              validator: (value) {
+                final normalized = value ?? "";
+                if (normalized.trim().isEmpty) {
+                  return strings.requiredField;
+                }
+                if (normalized.length < 8) {
+                  return strings.passwordMinLength(8);
+                }
+                return null;
+              },
             ),
             if (_error != null) ...[
               const SizedBox(height: 14),
@@ -630,6 +669,122 @@ class _RecoveryBundleDialog extends StatelessWidget {
           child: Text(strings.doneSaved),
         ),
       ],
+    );
+  }
+}
+
+class _RecoveryKeyVerifyScreen extends StatefulWidget {
+  const _RecoveryKeyVerifyScreen({required this.bootstrap});
+
+  final DeviceBootstrap bootstrap;
+
+  @override
+  State<_RecoveryKeyVerifyScreen> createState() => _RecoveryKeyVerifyScreenState();
+}
+
+class _RecoveryKeyVerifyScreenState extends State<_RecoveryKeyVerifyScreen> {
+  final _controller = TextEditingController();
+  bool _submitting = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final strings = context.read<AppController>().strings;
+    final value = _controller.text.trim().toUpperCase();
+    if (value.isEmpty) {
+      setState(() {
+        _error = strings.requiredField;
+      });
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+
+    try {
+      final auth = context.read<AuthService>();
+      final token = await auth.idToken();
+      await context.read<BackendApi>().verifyRecoveryKey(
+            token: token,
+            recoveryKey: value,
+            deviceId: widget.bootstrap.deviceId,
+            platform: widget.bootstrap.platform,
+            model: widget.bootstrap.model,
+            osVersion: widget.bootstrap.osVersion,
+            pushToken: widget.bootstrap.pushToken,
+          );
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = mapUserError(error, strings);
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.watch<AppController>().strings;
+    return _AuthFrame(
+      title: strings.recoveryKeyLoginTitle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(strings.recoveryKeyLoginBody),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            textCapitalization: TextCapitalization.characters,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(labelText: strings.recoveryKey),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 14),
+            _InlineError(message: _error!),
+          ],
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _submitting
+                      ? null
+                      : () => Navigator.of(context).pop(false),
+                  child: Text(strings.cancel),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _submitting ? null : _submit,
+                  child: Text(
+                    _submitting ? "..." : strings.verifyRecoveryKeyAction,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

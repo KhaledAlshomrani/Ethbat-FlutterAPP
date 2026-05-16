@@ -49,6 +49,12 @@ String mapUserError(
   }
 
   if (error is ApiException) {
+    if (error.message.toLowerCase().contains("incorrect recovery key")) {
+      return strings.pick(
+        "Recovery key is incorrect.",
+        "\u0645\u0641\u062a\u0627\u062d \u0627\u0644\u0627\u0633\u062a\u0631\u062f\u0627\u062f \u063a\u064a\u0631 \u0635\u062d\u064a\u062d.",
+      );
+    }
     switch (error.statusCode) {
       case 400:
         return strings.pick(

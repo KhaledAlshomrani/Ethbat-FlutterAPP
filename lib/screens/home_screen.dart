@@ -1,4 +1,4 @@
-import "dart:async";
+﻿import "dart:async";
 
 import "package:flutter/material.dart";
 import "package:provider/provider.dart";
@@ -27,6 +27,10 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const Duration _basePollInterval = Duration(seconds: 8);
+  static const Duration _maxPollInterval = Duration(minutes: 1);
+  static const Duration _promptRetryDelay = Duration(seconds: 20);
+
   List<ChallengeActivity> _recent = const [];
   List<ChallengeActivity> _history = const [];
   bool _loading = true;
@@ -36,16 +40,18 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _cursorId;
   String? _error;
   String? _lastPromptedChallengeId;
+  String? _activePromptChallengeId;
+  String? _lastDismissedChallengeId;
+  DateTime? _lastPromptDismissedAt;
   Timer? _poller;
+  Duration _nextPollInterval = _basePollInterval;
+  bool _polling = false;
 
   @override
   void initState() {
     super.initState();
-    _refresh(resetHistory: true);
-    _poller = Timer.periodic(
-      const Duration(seconds: 8),
-      (_) => _refresh(resetHistory: false),
-    );
+    unawaited(_refresh(resetHistory: true));
+    _scheduleNextPoll(_basePollInterval);
   }
 
   @override
@@ -54,7 +60,43 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  Future<void> _refresh({required bool resetHistory}) async {
+  void _scheduleNextPoll(Duration delay) {
+    _poller?.cancel();
+    _poller = Timer(delay, _pollTick);
+  }
+
+  Duration _nextBackoff(Duration current) {
+    final doubledSeconds = current.inSeconds * 2;
+    final cappedSeconds = doubledSeconds > _maxPollInterval.inSeconds
+        ? _maxPollInterval.inSeconds
+        : doubledSeconds;
+    return Duration(seconds: cappedSeconds);
+  }
+
+  Future<void> _pollTick() async {
+    if (!mounted) {
+      return;
+    }
+    if (_polling) {
+      _scheduleNextPoll(_nextPollInterval);
+      return;
+    }
+
+    _polling = true;
+    final success = await _refresh(resetHistory: false);
+    _polling = false;
+
+    if (!mounted) {
+      return;
+    }
+
+    _nextPollInterval = success
+        ? _basePollInterval
+        : _nextBackoff(_nextPollInterval);
+    _scheduleNextPoll(_nextPollInterval);
+  }
+
+  Future<bool> _refresh({required bool resetHistory}) async {
     try {
       if (resetHistory && mounted) {
         setState(() {
@@ -74,7 +116,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
 
       if (!mounted) {
-        return;
+        return false;
       }
 
       setState(() {
@@ -88,17 +130,20 @@ class _HomeScreenState extends State<HomeScreen> {
         }
         _loading = false;
       });
+      _nextPollInterval = _basePollInterval;
 
       await _presentPendingIfNeeded(recent);
+      return true;
     } catch (error) {
       if (!mounted) {
-        return;
+        return false;
       }
       final strings = context.read<AppController>().strings;
       setState(() {
         _loading = false;
         _error = mapUserError(error, strings);
       });
+      return false;
     }
   }
 
@@ -155,11 +200,23 @@ class _HomeScreenState extends State<HomeScreen> {
           orElse: () => null,
         );
 
-    if (pending == null || pending.challengeId == _lastPromptedChallengeId) {
+    if (pending == null) {
       return;
     }
 
-    _lastPromptedChallengeId = pending.challengeId;
+    final challengeId = pending.challengeId;
+    if (_activePromptChallengeId == challengeId ||
+        _lastPromptedChallengeId == challengeId) {
+      return;
+    }
+
+    if (_lastDismissedChallengeId == challengeId &&
+        _lastPromptDismissedAt != null &&
+        DateTime.now().difference(_lastPromptDismissedAt!) < _promptRetryDelay) {
+      return;
+    }
+
+    _activePromptChallengeId = challengeId;
 
     final result = await showModalBottomSheet<bool>(
       context: context,
@@ -172,9 +229,21 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
 
-    if (result == true && mounted) {
-      await _refresh(resetHistory: true);
+    _activePromptChallengeId = null;
+    if (!mounted) {
+      return;
     }
+
+    if (result == true && mounted) {
+      _lastPromptedChallengeId = challengeId;
+      _lastDismissedChallengeId = null;
+      _lastPromptDismissedAt = null;
+      await _refresh(resetHistory: true);
+      return;
+    }
+
+    _lastDismissedChallengeId = challengeId;
+    _lastPromptDismissedAt = DateTime.now();
   }
 
   @override
@@ -189,7 +258,9 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () => _refresh(resetHistory: true),
+          onRefresh: () async {
+            await _refresh(resetHistory: true);
+          },
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
@@ -269,7 +340,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       }
                                     },
                               icon: const Icon(Icons.verified_user_rounded),
-                              label: Text(strings.pick("Review request", "راجع الطلب")),
+                              label: Text(strings.reviewRequest),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -333,7 +404,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.only(top: 8),
                   child: OutlinedButton(
                     onPressed: _loadingMore ? null : _loadMore,
-                    child: Text(_loadingMore ? "..." : strings.pick("Load more", "عرض المزيد")),
+                    child: Text(_loadingMore ? "..." : strings.loadMore),
                   ),
                 ),
             ],
@@ -555,4 +626,6 @@ class _ChallengeDecisionSheetState extends State<ChallengeDecisionSheet> {
     );
   }
 }
+
+
 
