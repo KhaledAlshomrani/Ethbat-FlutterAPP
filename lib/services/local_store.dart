@@ -32,4 +32,12 @@ class LocalStore {
   Future<void> setLastSyncedPushToken(String uid, String pushToken) async {
     await _prefs.setString("push_token_synced.$uid", pushToken);
   }
+
+  bool isRecoveryVerificationPending(String uid) {
+    return _prefs.getBool("recovery_pending.$uid") ?? false;
+  }
+
+  Future<void> setRecoveryVerificationPending(String uid, bool pending) async {
+    await _prefs.setBool("recovery_pending.$uid", pending);
+  }
 }

@@ -26,10 +26,11 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   static const Duration _basePollInterval = Duration(seconds: 8);
   static const Duration _maxPollInterval = Duration(minutes: 1);
   static const Duration _promptRetryDelay = Duration(seconds: 20);
+  static const Duration _promptRepeatCooldown = Duration(seconds: 20);
 
   List<ChallengeActivity> _recent = const [];
   List<ChallengeActivity> _history = const [];
@@ -40,6 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _cursorId;
   String? _error;
   String? _lastPromptedChallengeId;
+  DateTime? _lastPromptedAt;
   String? _activePromptChallengeId;
   String? _lastDismissedChallengeId;
   DateTime? _lastPromptDismissedAt;
@@ -50,14 +52,26 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_refresh(resetHistory: true));
     _scheduleNextPoll(_basePollInterval);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _poller?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) {
+      return;
+    }
+    _nextPollInterval = _basePollInterval;
+    _scheduleNextPoll(_basePollInterval);
+    unawaited(_refresh(resetHistory: false));
   }
 
   void _scheduleNextPoll(Duration delay) {
@@ -195,18 +209,27 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _presentPendingIfNeeded(List<ChallengeActivity> recent) async {
+    if (context.read<AppController>().challengeActionsBlocked) {
+      return;
+    }
     final pending = recent.cast<ChallengeActivity?>().firstWhere(
           (item) => item?.isPending == true,
           orElse: () => null,
         );
 
     if (pending == null) {
+      _lastPromptedChallengeId = null;
+      _lastPromptedAt = null;
       return;
     }
 
     final challengeId = pending.challengeId;
-    if (_activePromptChallengeId == challengeId ||
-        _lastPromptedChallengeId == challengeId) {
+    if (_activePromptChallengeId == challengeId) {
+      return;
+    }
+    if (_lastPromptedChallengeId == challengeId &&
+        _lastPromptedAt != null &&
+        DateTime.now().difference(_lastPromptedAt!) < _promptRepeatCooldown) {
       return;
     }
 
@@ -236,6 +259,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (result == true && mounted) {
       _lastPromptedChallengeId = challengeId;
+      _lastPromptedAt = DateTime.now();
       _lastDismissedChallengeId = null;
       _lastPromptDismissedAt = null;
       await _refresh(resetHistory: true);
@@ -249,6 +273,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = context.watch<AppController>().strings;
+    final challengeActionsBlocked =
+        context.watch<AppController>().challengeActionsBlocked;
     final theme = Theme.of(context);
     final pending = _recent.cast<ChallengeActivity?>().firstWhere(
           (item) => item?.isPending == true,
@@ -322,6 +348,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           Expanded(
                             child: ElevatedButton.icon(
                               onPressed: pending == null
+                                  || challengeActionsBlocked
                                   ? null
                                   : () async {
                                       final result =
@@ -515,6 +542,12 @@ class _ChallengeDecisionSheetState extends State<ChallengeDecisionSheet> {
 
   Future<void> _submit(String decision) async {
     final strings = context.read<AppController>().strings;
+    if (context.read<AppController>().challengeActionsBlocked) {
+      setState(() {
+        _error = strings.recoveryKeyRequiredToContinue;
+      });
+      return;
+    }
     final biometricService = context.read<BiometricService>();
     final authService = context.read<AuthService>();
     final backendApi = context.read<BackendApi>();

@@ -11,6 +11,7 @@ import "../services/auth_service.dart";
 import "../services/backend_api.dart";
 import "../services/biometric_service.dart";
 import "../services/device_registry_service.dart";
+import "../services/local_store.dart";
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -192,8 +193,10 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    final strings = context.read<AppController>().strings;
+    final app = context.read<AppController>();
+    final strings = app.strings;
     final registryService = context.read<DeviceRegistryService>();
+    final localStore = context.read<LocalStore>();
     final backendApi = context.read<BackendApi>();
     if (!_formKey.currentState!.validate()) {
       return;
@@ -203,6 +206,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _submitting = true;
       _error = null;
     });
+    app.setChallengeActionsBlocked(true);
 
     final auth = context.read<AuthService>();
     try {
@@ -211,6 +215,7 @@ class _LoginScreenState extends State<LoginScreen> {
         password: _passwordController.text,
       );
       if (credential.user != null) {
+        await localStore.setRecoveryVerificationPending(credential.user!.uid, true);
         final bootstrap = await registryService.ensureBootstrapped(
           credential.user!,
         );
@@ -231,6 +236,7 @@ class _LoginScreenState extends State<LoginScreen> {
           await auth.signOut();
           return;
         }
+        await localStore.setRecoveryVerificationPending(credential.user!.uid, false);
         final token = await auth.idToken();
         await backendApi.registerDevice(
           token: token,
@@ -258,6 +264,7 @@ class _LoginScreenState extends State<LoginScreen> {
         _error = mapUserError(error, strings);
       });
     } finally {
+      app.setChallengeActionsBlocked(false);
       if (mounted) {
         setState(() {
           _submitting = false;
@@ -688,6 +695,12 @@ class _RecoveryKeyVerifyScreenState extends State<_RecoveryKeyVerifyScreen> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    context.read<AppController>().setChallengeActionsBlocked(true);
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
@@ -728,8 +741,17 @@ class _RecoveryKeyVerifyScreenState extends State<_RecoveryKeyVerifyScreen> {
       if (!mounted) {
         return;
       }
+      String mapped = mapUserError(error, strings);
+      if (error is ApiException &&
+          (error.statusCode ?? 0) >= 500 &&
+          error.message.trim().isNotEmpty) {
+        mapped = strings.pick(
+          "Server error: ${error.message}",
+          "خطأ من الخادم: ${error.message}",
+        );
+      }
       setState(() {
-        _error = mapUserError(error, strings);
+        _error = mapped;
       });
     } finally {
       if (mounted) {

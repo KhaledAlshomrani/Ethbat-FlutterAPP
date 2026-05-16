@@ -10,6 +10,7 @@ import "../models/app_models.dart";
 import "../services/auth_service.dart";
 import "../services/backend_api.dart";
 import "../services/device_registry_service.dart";
+import "../services/local_store.dart";
 import "../services/messaging_service.dart";
 import "app_shell.dart";
 import "auth_flow.dart";
@@ -65,6 +66,14 @@ class _BootstrapGateState extends State<_BootstrapGate> {
   }
 
   Future<DeviceBootstrap> _bootstrapSession() async {
+    final localStore = context.read<LocalStore>();
+    final recoveryFlowActiveInUi =
+        context.read<AppController>().challengeActionsBlocked;
+    if (localStore.isRecoveryVerificationPending(widget.user.uid) &&
+        !recoveryFlowActiveInUi) {
+      await context.read<AuthService>().signOut();
+      throw StateError("Recovery verification is required before session access.");
+    }
     final registry = context.read<DeviceRegistryService>();
     final bootstrap = await registry.bootstrapForSession(widget.user);
     _bootstrap = bootstrap;

@@ -20,11 +20,13 @@ class AppController extends ChangeNotifier {
 
   late String _localeCode;
   late String _baseUrl;
+  bool _challengeActionsBlocked = false;
 
   Locale get locale => Locale(_localeCode);
   bool get isArabic => _localeCode == "ar";
   Strings get strings => Strings(isArabic: isArabic);
   String get baseUrl => _baseUrl;
+  bool get challengeActionsBlocked => _challengeActionsBlocked;
 
   Future<void> setLocaleCode(String value) async {
     if (value == _localeCode) {
@@ -45,6 +47,14 @@ class AppController extends ChangeNotifier {
     }
     _baseUrl = normalized;
     await _prefs.setString(_baseUrlKey, normalized);
+    notifyListeners();
+  }
+
+  void setChallengeActionsBlocked(bool value) {
+    if (_challengeActionsBlocked == value) {
+      return;
+    }
+    _challengeActionsBlocked = value;
     notifyListeners();
   }
 }

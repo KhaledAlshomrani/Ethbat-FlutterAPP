@@ -102,6 +102,14 @@ String mapUserError(
     );
   }
 
+  if (error is StateError &&
+      error.message.toString().toLowerCase().contains("no authenticated user")) {
+    return strings.pick(
+      "Session ended. Please sign in again.",
+      "انتهت الجلسة. يرجى تسجيل الدخول مرة أخرى.",
+    );
+  }
+
   final fallbackMessage = fallback ??
       strings.pick(
         "Something went wrong. Please try again.",
