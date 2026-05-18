@@ -1,26 +1,51 @@
+// Imports async tools like Future
 import "dart:async";
 
+// Imports Flutter UI widgets
 import "package:flutter/material.dart";
+
+// Imports Provider for accessing services/controllers
 import "package:provider/provider.dart";
 
+// App controller for language, strings, and app state
 import "../core/app_controller.dart";
+
+// Maps technical errors into user-friendly messages
 import "../core/error_mapper.dart";
+
+// App colors/theme constants
 import "../core/app_theme.dart";
+
+// App data models
 import "../models/app_models.dart";
+
+// Authentication service
 import "../services/auth_service.dart";
+
+// Backend API service
 import "../services/backend_api.dart";
+
+// Biometric authentication service
 import "../services/biometric_service.dart";
+
+// Device registry service
 import "../services/device_registry_service.dart";
+
+// Local storage service
 import "../services/local_store.dart";
 
+// Welcome screen shown before login/register
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
+  // Opens login or register screen after biometric check
   Future<void> _openAuthFlow(
     BuildContext context,
     Widget page,
   ) async {
     final strings = context.read<AppController>().strings;
+
+    // Shows confirmation dialog before biometric check
     final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
@@ -44,10 +69,12 @@ class WelcomeScreen extends StatelessWidget {
         ) ??
         false;
 
+    // Stop if user cancels or screen is no longer active
     if (!confirmed || !context.mounted) {
       return;
     }
 
+    // Run biometric authentication
     final biometric = context.read<BiometricService>();
     try {
       await biometric.authenticateOrThrow(strings.biometricReason);
@@ -55,9 +82,13 @@ class WelcomeScreen extends StatelessWidget {
       if (!context.mounted) {
         return;
       }
+
+      // Choose error message based on failure type
       final message = error.failure == BiometricAuthFailure.unavailable
           ? strings.biometricUnavailableHelp
           : strings.biometricFailed;
+
+      // Show error message
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
@@ -67,6 +98,8 @@ class WelcomeScreen extends StatelessWidget {
     if (!context.mounted) {
       return;
     }
+
+    // Open login/register page
     await Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => page));
@@ -74,12 +107,14 @@ class WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Watch app controller so UI updates when language changes
     final controller = context.watch<AppController>();
     final strings = controller.strings;
     final theme = Theme.of(context);
 
     return Scaffold(
       body: Container(
+        // Background gradient
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
@@ -95,8 +130,11 @@ class WelcomeScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
+              // Language label
               Text(strings.language, style: theme.textTheme.bodySmall),
               const SizedBox(height: 8),
+
+              // Language selector
               Wrap(
                 spacing: 10,
                 children: [
@@ -113,6 +151,8 @@ class WelcomeScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 16),
+
+              // App title
               Text(
                 strings.appTitle,
                 style: theme.textTheme.headlineLarge?.copyWith(
@@ -120,6 +160,8 @@ class WelcomeScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
+
+              // App tagline
               Text(
                 strings.tagline,
                 style: theme.textTheme.bodyLarge?.copyWith(
@@ -127,24 +169,32 @@ class WelcomeScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
+
+              // Feature 1
               _FeatureStrip(
                 icon: Icons.bolt_rounded,
                 title: strings.welcomeAlertsTitle,
                 subtitle: strings.welcomeAlertsSubtitle,
               ),
               const SizedBox(height: 14),
+
+              // Feature 2
               _FeatureStrip(
                 icon: Icons.fingerprint_rounded,
                 title: strings.welcomeBiometricTitle,
                 subtitle: strings.welcomeBiometricSubtitle,
               ),
               const SizedBox(height: 14),
+
+              // Feature 3
               _FeatureStrip(
                 icon: Icons.qr_code_scanner_rounded,
                 title: strings.welcomeQrTitle,
                 subtitle: strings.welcomeQrSubtitle,
               ),
               const SizedBox(height: 20),
+
+              // Login button
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
@@ -153,6 +203,8 @@ class WelcomeScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
+
+              // Register button
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton(
@@ -169,6 +221,7 @@ class WelcomeScreen extends StatelessWidget {
   }
 }
 
+// Login screen
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -176,49 +229,76 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
+// State for login screen
 class _LoginScreenState extends State<LoginScreen> {
+  // Form key for validation
   final _formKey = GlobalKey<FormState>();
+
+  // Controllers for email and password fields
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
+  // Tracks loading state
   bool _submitting = false;
+
+  // Stores error message
   String? _error;
+
+  // Simple email validation pattern
   final RegExp _emailPattern = RegExp(r"^[^@\s]+@[^@\s]+\.[^@\s]+$");
 
   @override
   void dispose() {
+    // Dispose controllers to prevent memory leaks
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
+  // Handles login submission
   Future<void> _submit() async {
     final app = context.read<AppController>();
     final strings = app.strings;
     final registryService = context.read<DeviceRegistryService>();
     final localStore = context.read<LocalStore>();
     final backendApi = context.read<BackendApi>();
+
+    // Validate form before continuing
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
+    // Start loading
     setState(() {
       _submitting = true;
       _error = null;
     });
+
+    // Block challenge actions during login flow
     app.setChallengeActionsBlocked(true);
 
     final auth = context.read<AuthService>();
+
     try {
+      // Sign in using Firebase Auth
       final credential = await auth.signIn(
         email: _emailController.text,
         password: _passwordController.text,
       );
+
       if (credential.user != null) {
-        await localStore.setRecoveryVerificationPending(credential.user!.uid, true);
+        // Mark recovery verification as required
+        await localStore.setRecoveryVerificationPending(
+          credential.user!.uid,
+          true,
+        );
+
+        // Prepare and sync device info
         final bootstrap = await registryService.ensureBootstrapped(
           credential.user!,
         );
+
+        // Open recovery key verification screen
         final verified = await Navigator.of(context).push<bool>(
               MaterialPageRoute<bool>(
                 builder: (_) => _RecoveryKeyVerifyScreen(
@@ -227,6 +307,8 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ) ??
             false;
+
+        // If recovery key is not verified, sign out
         if (!verified) {
           if (mounted) {
             setState(() {
@@ -236,8 +318,17 @@ class _LoginScreenState extends State<LoginScreen> {
           await auth.signOut();
           return;
         }
-        await localStore.setRecoveryVerificationPending(credential.user!.uid, false);
+
+        // Mark recovery verification as completed
+        await localStore.setRecoveryVerificationPending(
+          credential.user!.uid,
+          false,
+        );
+
+        // Get Firebase ID token
         final token = await auth.idToken();
+
+        // Register current device with backend
         await backendApi.registerDevice(
           token: token,
           userId: credential.user!.uid,
@@ -247,24 +338,34 @@ class _LoginScreenState extends State<LoginScreen> {
           osVersion: bootstrap.osVersion,
           pushToken: bootstrap.pushToken,
         );
+
+        // Save synced push token locally
         await registryService.markPushTokenSynced(
           credential.user!,
           bootstrap.pushToken,
         );
       }
+
       if (!mounted) {
         return;
       }
+
+      // Close login screen after success
       Navigator.of(context).pop();
     } catch (error) {
       if (!mounted) {
         return;
       }
+
+      // Show readable error message
       setState(() {
         _error = mapUserError(error, strings);
       });
     } finally {
+      // Unblock challenge actions
       app.setChallengeActionsBlocked(false);
+
+      // Stop loading
       if (mounted) {
         setState(() {
           _submitting = false;
@@ -283,6 +384,7 @@ class _LoginScreenState extends State<LoginScreen> {
         key: _formKey,
         child: Column(
           children: [
+            // Email input
             TextFormField(
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
@@ -299,6 +401,8 @@ class _LoginScreenState extends State<LoginScreen> {
               },
             ),
             const SizedBox(height: 14),
+
+            // Password input
             TextFormField(
               controller: _passwordController,
               obscureText: true,
@@ -310,11 +414,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 return null;
               },
             ),
+
+            // Error message
             if (_error != null) ...[
               const SizedBox(height: 14),
               _InlineError(message: _error!),
             ],
             const SizedBox(height: 18),
+
+            // Login submit button
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
@@ -329,6 +437,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
+// Register screen
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -336,19 +445,29 @@ class RegisterScreen extends StatefulWidget {
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
+// State for register screen
 class _RegisterScreenState extends State<RegisterScreen> {
+  // Form key for validation
   final _formKey = GlobalKey<FormState>();
+
+  // Input controllers
   final _firstNameController = TextEditingController();
   final _lastNameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
+  // Tracks loading state
   bool _submitting = false;
+
+  // Stores error message
   String? _error;
+
+  // Simple email validation pattern
   final RegExp _emailPattern = RegExp(r"^[^@\s]+@[^@\s]+\.[^@\s]+$");
 
   @override
   void dispose() {
+    // Dispose controllers to prevent memory leaks
     _firstNameController.dispose();
     _lastNameController.dispose();
     _emailController.dispose();
@@ -356,14 +475,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
+  // Handles register submission
   Future<void> _submit() async {
     final strings = context.read<AppController>().strings;
     final registryService = context.read<DeviceRegistryService>();
     final backendApi = context.read<BackendApi>();
+
+    // Validate form before continuing
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
+    // Start loading
     setState(() {
       _submitting = true;
       _error = null;
@@ -371,24 +494,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     try {
       final auth = context.read<AuthService>();
+
+      // Create Firebase account
       final credential = await auth.register(
         email: _emailController.text,
         password: _passwordController.text,
       );
 
+      // Build full name from first and last name
       final fullName =
           "${_firstNameController.text.trim()} ${_lastNameController.text.trim()}"
               .trim();
+
+      // Save display name in Firebase user profile
       if (fullName.isNotEmpty) {
         await credential.user?.updateDisplayName(fullName);
       }
 
+      // Prepare device data
       DeviceBootstrap? bootstrap;
       if (credential.user != null) {
         bootstrap = await registryService.ensureBootstrapped(credential.user!);
       }
 
+      // Get Firebase ID token
       final token = await auth.idToken();
+
+      // Register device in backend
       if (credential.user != null && bootstrap != null) {
         await backendApi.registerDevice(
           token: token,
@@ -399,12 +531,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
           osVersion: bootstrap.osVersion,
           pushToken: bootstrap.pushToken,
         );
+
+        // Save synced push token locally
         await registryService.markPushTokenSynced(
           credential.user!,
           bootstrap.pushToken,
         );
       }
 
+      // Generate recovery key and backup codes
       RecoveryBundle? bundle;
       try {
         bundle = await backendApi.initRecovery(token);
@@ -416,6 +551,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         return;
       }
 
+      // Show recovery values to user if generated successfully
       if (bundle != null) {
         await showDialog<void>(
           context: context,
@@ -427,15 +563,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) {
         return;
       }
+
+      // Return to first screen
       Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (error) {
       if (!mounted) {
         return;
       }
+
+      // Show readable error message
       setState(() {
         _error = mapUserError(error, strings);
       });
     } finally {
+      // Stop loading
       if (mounted) {
         setState(() {
           _submitting = false;
@@ -454,6 +595,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         key: _formKey,
         child: Column(
           children: [
+            // First name input
             TextFormField(
               controller: _firstNameController,
               decoration: InputDecoration(labelText: strings.firstName),
@@ -462,11 +604,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   : null,
             ),
             const SizedBox(height: 14),
+
+            // Last name input
             TextFormField(
               controller: _lastNameController,
               decoration: InputDecoration(labelText: strings.lastName),
             ),
             const SizedBox(height: 14),
+
+            // Email input
             TextFormField(
               controller: _emailController,
               keyboardType: TextInputType.emailAddress,
@@ -483,6 +629,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               },
             ),
             const SizedBox(height: 14),
+
+            // Password input
             TextFormField(
               controller: _passwordController,
               obscureText: true,
@@ -498,11 +646,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 return null;
               },
             ),
+
+            // Error message
             if (_error != null) ...[
               const SizedBox(height: 14),
               _InlineError(message: _error!),
             ],
             const SizedBox(height: 18),
+
+            // Register submit button
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
@@ -517,6 +669,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 }
 
+// Reusable frame for login/register/recovery screens
 class _AuthFrame extends StatelessWidget {
   const _AuthFrame({
     required this.title,
@@ -536,8 +689,11 @@ class _AuthFrame extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
+            // Screen title
             Text(title, style: theme.textTheme.headlineMedium),
             const SizedBox(height: 18),
+
+            // Card containing the form/content
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(20),
@@ -551,6 +707,7 @@ class _AuthFrame extends StatelessWidget {
   }
 }
 
+// Reusable feature card used on welcome screen
 class _FeatureStrip extends StatelessWidget {
   const _FeatureStrip({
     required this.icon,
@@ -576,8 +733,11 @@ class _FeatureStrip extends StatelessWidget {
         padding: const EdgeInsets.all(18),
         child: Row(
           children: [
+            // Feature icon
             Icon(icon, size: 28, color: AppTheme.brandNavy),
             const SizedBox(width: 14),
+
+            // Feature title and subtitle
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -600,6 +760,7 @@ class _FeatureStrip extends StatelessWidget {
   }
 }
 
+// Reusable inline error box
 class _InlineError extends StatelessWidget {
   const _InlineError({required this.message});
 
@@ -620,6 +781,7 @@ class _InlineError extends StatelessWidget {
   }
 }
 
+// Dialog that shows backup codes and recovery key after registration
 class _RecoveryBundleDialog extends StatelessWidget {
   const _RecoveryBundleDialog({required this.bundle});
 
@@ -636,6 +798,7 @@ class _RecoveryBundleDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Recovery explanation
             Text(
               strings.pick(
                 "These recovery secrets protect your account if your normal approve flow is unavailable.",
@@ -643,8 +806,12 @@ class _RecoveryBundleDialog extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
+
+            // Reminder to save secrets outside the app
             Text(strings.copiedHint),
             const SizedBox(height: 16),
+
+            // Backup codes section
             Text(
               strings.backupCodes,
               style: Theme.of(context).textTheme.titleMedium,
@@ -652,6 +819,8 @@ class _RecoveryBundleDialog extends StatelessWidget {
             const SizedBox(height: 4),
             Text(strings.backupCodesHelp),
             const SizedBox(height: 8),
+
+            // Display each backup code
             ...bundle.backupCodes.map(
               (code) => Padding(
                 padding: const EdgeInsets.only(bottom: 6),
@@ -659,6 +828,8 @@ class _RecoveryBundleDialog extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
+
+            // Recovery key section
             Text(
               strings.recoveryKey,
               style: Theme.of(context).textTheme.titleMedium,
@@ -666,11 +837,14 @@ class _RecoveryBundleDialog extends StatelessWidget {
             const SizedBox(height: 4),
             Text(strings.recoveryKeyHelp),
             const SizedBox(height: 8),
+
+            // Display recovery key
             SelectableText(bundle.recoveryKey),
           ],
         ),
       ),
       actions: [
+        // Close dialog after user confirms saving values
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(strings.doneSaved),
@@ -680,35 +854,51 @@ class _RecoveryBundleDialog extends StatelessWidget {
   }
 }
 
+// Screen used to verify recovery key after login
 class _RecoveryKeyVerifyScreen extends StatefulWidget {
   const _RecoveryKeyVerifyScreen({required this.bootstrap});
 
   final DeviceBootstrap bootstrap;
 
   @override
-  State<_RecoveryKeyVerifyScreen> createState() => _RecoveryKeyVerifyScreenState();
+  State<_RecoveryKeyVerifyScreen> createState() =>
+      _RecoveryKeyVerifyScreenState();
 }
 
+// State for recovery key verification screen
 class _RecoveryKeyVerifyScreenState extends State<_RecoveryKeyVerifyScreen> {
+  // Controller for recovery key input
   final _controller = TextEditingController();
+
+  // Tracks loading state
   bool _submitting = false;
+
+  // Stores error message
   String? _error;
 
   @override
   void initState() {
     super.initState();
+
+    // Block challenge actions while recovery key verification is required
     context.read<AppController>().setChallengeActionsBlocked(true);
   }
 
   @override
   void dispose() {
+    // Dispose controller to prevent memory leaks
     _controller.dispose();
     super.dispose();
   }
 
+  // Submits recovery key to backend for verification
   Future<void> _submit() async {
     final strings = context.read<AppController>().strings;
+
+    // Normalize recovery key input
     final value = _controller.text.trim().toUpperCase();
+
+    // Validate empty input
     if (value.isEmpty) {
       setState(() {
         _error = strings.requiredField;
@@ -716,6 +906,7 @@ class _RecoveryKeyVerifyScreenState extends State<_RecoveryKeyVerifyScreen> {
       return;
     }
 
+    // Start loading
     setState(() {
       _submitting = true;
       _error = null;
@@ -723,7 +914,11 @@ class _RecoveryKeyVerifyScreenState extends State<_RecoveryKeyVerifyScreen> {
 
     try {
       final auth = context.read<AuthService>();
+
+      // Get Firebase ID token
       final token = await auth.idToken();
+
+      // Verify recovery key with backend
       await context.read<BackendApi>().verifyRecoveryKey(
             token: token,
             recoveryKey: value,
@@ -733,15 +928,22 @@ class _RecoveryKeyVerifyScreenState extends State<_RecoveryKeyVerifyScreen> {
             osVersion: widget.bootstrap.osVersion,
             pushToken: widget.bootstrap.pushToken,
           );
+
       if (!mounted) {
         return;
       }
+
+      // Return true to login screen if verification succeeds
       Navigator.of(context).pop(true);
     } catch (error) {
       if (!mounted) {
         return;
       }
+
+      // Convert error to user-friendly message
       String mapped = mapUserError(error, strings);
+
+      // Show detailed server error for 500+ errors
       if (error is ApiException &&
           (error.statusCode ?? 0) >= 500 &&
           error.message.trim().isNotEmpty) {
@@ -750,10 +952,13 @@ class _RecoveryKeyVerifyScreenState extends State<_RecoveryKeyVerifyScreen> {
           "خطأ من الخادم: ${error.message}",
         );
       }
+
+      // Show error
       setState(() {
         _error = mapped;
       });
     } finally {
+      // Stop loading
       if (mounted) {
         setState(() {
           _submitting = false;
@@ -765,13 +970,17 @@ class _RecoveryKeyVerifyScreenState extends State<_RecoveryKeyVerifyScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = context.watch<AppController>().strings;
+
     return _AuthFrame(
       title: strings.recoveryKeyLoginTitle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Explanation text
           Text(strings.recoveryKeyLoginBody),
           const SizedBox(height: 12),
+
+          // Recovery key input
           TextField(
             controller: _controller,
             textCapitalization: TextCapitalization.characters,
@@ -779,11 +988,15 @@ class _RecoveryKeyVerifyScreenState extends State<_RecoveryKeyVerifyScreen> {
             enableSuggestions: false,
             decoration: InputDecoration(labelText: strings.recoveryKey),
           ),
+
+          // Error message
           if (_error != null) ...[
             const SizedBox(height: 14),
             _InlineError(message: _error!),
           ],
           const SizedBox(height: 18),
+
+          // Cancel and verify buttons
           Row(
             children: [
               Expanded(
