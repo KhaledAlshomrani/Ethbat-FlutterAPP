@@ -1,21 +1,45 @@
-﻿import "dart:async";
+// Imports async utilities like Timer and Future
+import "dart:async";
 
+// Imports Flutter material widgets
 import "package:flutter/material.dart";
+
+// Imports Provider package for state management
 import "package:provider/provider.dart";
 
+// App controller for localization and global app state
 import "../core/app_controller.dart";
+
+// Converts technical errors into user-friendly messages
 import "../core/error_mapper.dart";
+
+// Date/time formatting helpers
 import "../core/formatters.dart";
+
+// Localized app strings
 import "../core/strings.dart";
+
+// App models
 import "../models/app_models.dart";
+
+// Authentication service
 import "../services/auth_service.dart";
+
+// Backend API service
 import "../services/backend_api.dart";
+
+// Biometric authentication service
 import "../services/biometric_service.dart";
 
+// Home screen of the application
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
+
+    // Current device ID
     required this.deviceId,
+
+    // Callback to open linking screen
     required this.onOpenLinking,
   });
 
@@ -26,92 +50,168 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  static const Duration _basePollInterval = Duration(seconds: 8);
-  static const Duration _maxPollInterval = Duration(minutes: 1);
-  static const Duration _promptRetryDelay = Duration(seconds: 20);
-  static const Duration _promptRepeatCooldown = Duration(seconds: 20);
+// State class for HomeScreen
+class _HomeScreenState extends State<HomeScreen>
+    with WidgetsBindingObserver {
 
+  // Base polling interval for refreshing challenges
+  static const Duration _basePollInterval = Duration(seconds: 8);
+
+  // Maximum polling interval when backoff happens
+  static const Duration _maxPollInterval = Duration(minutes: 1);
+
+  // Delay before re-showing dismissed challenge
+  static const Duration _promptRetryDelay = Duration(seconds: 20);
+
+  // Cooldown before showing same prompt again
+  static const Duration _promptRepeatCooldown =
+      Duration(seconds: 20);
+
+  // Recent challenge requests
   List<ChallengeActivity> _recent = const [];
+
+  // Full challenge history
   List<ChallengeActivity> _history = const [];
+
+  // Loading states
   bool _loading = true;
   bool _loadingMore = false;
+
+  // Pagination state
   bool _hasMore = false;
   int? _cursor;
   String? _cursorId;
+
+  // Error message
   String? _error;
+
+  // Tracks last prompted challenge
   String? _lastPromptedChallengeId;
   DateTime? _lastPromptedAt;
+
+  // Tracks currently opened prompt
   String? _activePromptChallengeId;
+
+  // Tracks dismissed challenge prompt
   String? _lastDismissedChallengeId;
   DateTime? _lastPromptDismissedAt;
+
+  // Timer used for polling backend
   Timer? _poller;
+
+  // Current polling interval
   Duration _nextPollInterval = _basePollInterval;
+
+  // Prevents multiple polls at same time
   bool _polling = false;
 
   @override
   void initState() {
     super.initState();
+
+    // Listen for app lifecycle changes
     WidgetsBinding.instance.addObserver(this);
+
+    // Initial data refresh
     unawaited(_refresh(resetHistory: true));
+
+    // Start polling system
     _scheduleNextPoll(_basePollInterval);
   }
 
   @override
   void dispose() {
+
+    // Remove lifecycle observer
     WidgetsBinding.instance.removeObserver(this);
+
+    // Stop polling timer
     _poller?.cancel();
+
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+
+    // Refresh data when app resumes
     if (state != AppLifecycleState.resumed || !mounted) {
       return;
     }
+
+    // Reset polling interval
     _nextPollInterval = _basePollInterval;
+
+    // Restart polling
     _scheduleNextPoll(_basePollInterval);
+
+    // Refresh current data
     unawaited(_refresh(resetHistory: false));
   }
 
+  // Schedules next polling request
   void _scheduleNextPoll(Duration delay) {
+
+    // Cancel previous timer
     _poller?.cancel();
+
+    // Start new timer
     _poller = Timer(delay, _pollTick);
   }
 
+  // Creates exponential backoff delay
   Duration _nextBackoff(Duration current) {
+
+    // Double current interval
     final doubledSeconds = current.inSeconds * 2;
-    final cappedSeconds = doubledSeconds > _maxPollInterval.inSeconds
-        ? _maxPollInterval.inSeconds
-        : doubledSeconds;
+
+    // Prevent exceeding max interval
+    final cappedSeconds =
+        doubledSeconds > _maxPollInterval.inSeconds
+            ? _maxPollInterval.inSeconds
+            : doubledSeconds;
+
     return Duration(seconds: cappedSeconds);
   }
 
+  // Runs each polling cycle
   Future<void> _pollTick() async {
     if (!mounted) {
       return;
     }
+
+    // Prevent duplicate polls
     if (_polling) {
       _scheduleNextPoll(_nextPollInterval);
       return;
     }
 
     _polling = true;
+
+    // Refresh challenge data
     final success = await _refresh(resetHistory: false);
+
     _polling = false;
 
     if (!mounted) {
       return;
     }
 
+    // Reset interval if success
+    // Otherwise increase interval using backoff
     _nextPollInterval = success
         ? _basePollInterval
         : _nextBackoff(_nextPollInterval);
+
+    // Schedule next poll
     _scheduleNextPoll(_nextPollInterval);
   }
 
+  // Refreshes recent challenges and history
   Future<bool> _refresh({required bool resetHistory}) async {
     try {
+
+      // Show loading state when resetting history
       if (resetHistory && mounted) {
         setState(() {
           _loading = true;
@@ -119,49 +219,74 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         });
       }
 
+      // Get services
       final auth = context.read<AuthService>();
       final api = context.read<BackendApi>();
+
+      // Get Firebase ID token
       final token = await auth.idToken();
-      final recent = await api.fetchRecentChallenges(token, limit: 3);
+
+      // Fetch recent challenges
+      final recent =
+          await api.fetchRecentChallenges(token, limit: 3);
 
       ChallengePage? firstPage;
+
+      // Fetch history if needed
       if (resetHistory) {
-        firstPage = await api.fetchChallengeHistory(token, limit: 12);
+        firstPage =
+            await api.fetchChallengeHistory(token, limit: 12);
       }
 
       if (!mounted) {
         return false;
       }
 
+      // Update screen state
       setState(() {
         _recent = recent;
         _error = null;
+
         if (firstPage != null) {
           _history = firstPage.items;
           _hasMore = firstPage.hasMore;
           _cursor = firstPage.nextCursor;
           _cursorId = firstPage.nextCursorId;
         }
+
         _loading = false;
       });
+
+      // Reset polling interval after success
       _nextPollInterval = _basePollInterval;
 
+      // Show pending challenge sheet if needed
       await _presentPendingIfNeeded(recent);
+
       return true;
     } catch (error) {
+
       if (!mounted) {
         return false;
       }
-      final strings = context.read<AppController>().strings;
+
+      // Convert error into readable message
+      final strings =
+          context.read<AppController>().strings;
+
       setState(() {
         _loading = false;
         _error = mapUserError(error, strings);
       });
+
       return false;
     }
   }
 
+  // Loads additional challenge history pages
   Future<void> _loadMore() async {
+
+    // Prevent duplicate loads
     if (_loadingMore || !_hasMore) {
       return;
     }
@@ -171,9 +296,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
 
     try {
+
+      // Get services
       final auth = context.read<AuthService>();
       final api = context.read<BackendApi>();
+
+      // Get auth token
       final token = await auth.idToken();
+
+      // Fetch next page
       final page = await api.fetchChallengeHistory(
         token,
         limit: 12,
@@ -185,6 +316,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         return;
       }
 
+      // Append new history items
       setState(() {
         _history = [..._history, ...page.items];
         _hasMore = page.hasMore;
@@ -192,14 +324,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _cursorId = page.nextCursorId;
       });
     } catch (error) {
+
       if (!mounted) {
         return;
       }
-      final strings = context.read<AppController>().strings;
+
+      // Show snackbar error
+      final strings =
+          context.read<AppController>().strings;
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(mapUserError(error, strings))),
+        SnackBar(
+          content: Text(
+            mapUserError(error, strings),
+          ),
+        ),
       );
     } finally {
+
+      // Stop loading state
       if (mounted) {
         setState(() {
           _loadingMore = false;
@@ -208,15 +351,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _presentPendingIfNeeded(List<ChallengeActivity> recent) async {
-    if (context.read<AppController>().challengeActionsBlocked) {
+  // Opens challenge approval sheet if there is pending request
+  Future<void> _presentPendingIfNeeded(
+    List<ChallengeActivity> recent,
+  ) async {
+
+    // Stop if challenge actions are blocked
+    if (context
+        .read<AppController>()
+        .challengeActionsBlocked) {
       return;
     }
-    final pending = recent.cast<ChallengeActivity?>().firstWhere(
-          (item) => item?.isPending == true,
-          orElse: () => null,
-        );
 
+    // Find first pending challenge
+    final pending =
+        recent.cast<ChallengeActivity?>().firstWhere(
+              (item) => item?.isPending == true,
+              orElse: () => null,
+            );
+
+    // Reset tracking if no pending challenge exists
     if (pending == null) {
       _lastPromptedChallengeId = null;
       _lastPromptedAt = null;
@@ -224,23 +378,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
 
     final challengeId = pending.challengeId;
+
+    // Prevent showing same prompt multiple times
     if (_activePromptChallengeId == challengeId) {
       return;
     }
+
+    // Cooldown for repeated prompts
     if (_lastPromptedChallengeId == challengeId &&
         _lastPromptedAt != null &&
-        DateTime.now().difference(_lastPromptedAt!) < _promptRepeatCooldown) {
+        DateTime.now().difference(_lastPromptedAt!) <
+            _promptRepeatCooldown) {
       return;
     }
 
+    // Delay after dismissal
     if (_lastDismissedChallengeId == challengeId &&
         _lastPromptDismissedAt != null &&
-        DateTime.now().difference(_lastPromptDismissedAt!) < _promptRetryDelay) {
+        DateTime.now()
+                .difference(_lastPromptDismissedAt!) <
+            _promptRetryDelay) {
       return;
     }
 
+    // Mark active prompt
     _activePromptChallengeId = challengeId;
 
+    // Open bottom sheet
     final result = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -252,413 +416,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
     );
 
+    // Clear active prompt
     _activePromptChallengeId = null;
+
     if (!mounted) {
       return;
     }
 
+    // Refresh after successful action
     if (result == true && mounted) {
       _lastPromptedChallengeId = challengeId;
       _lastPromptedAt = DateTime.now();
+
       _lastDismissedChallengeId = null;
       _lastPromptDismissedAt = null;
+
       await _refresh(resetHistory: true);
       return;
     }
 
+    // Save dismissed prompt info
     _lastDismissedChallengeId = challengeId;
     _lastPromptDismissedAt = DateTime.now();
   }
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = context.watch<AppController>().strings;
-    final challengeActionsBlocked =
-        context.watch<AppController>().challengeActionsBlocked;
-    final theme = Theme.of(context);
-    final pending = _recent.cast<ChallengeActivity?>().firstWhere(
-          (item) => item?.isPending == true,
-          orElse: () => null,
-        );
-
-    return Scaffold(
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async {
-            await _refresh(resetHistory: true);
-          },
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              Text(strings.home, style: theme.textTheme.headlineMedium),
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        strings.challengeWaiting,
-                        style: theme.textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        pending == null
-                            ? strings.noPendingChallenge
-                            : strings.challengeFrom(
-                                pending.integratorName ??
-                                    pending.integratorId ??
-                                    "Unknown integrator",
-                              ),
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          Chip(
-                            label: Text(
-                              pending == null
-                                  ? strings.statusExpired
-                                  : _statusLabel(strings, pending.status),
-                            ),
-                          ),
-                          if (pending?.originCountry != null)
-                            Chip(
-                              label: Text(
-                                strings.originCountry(pending!.originCountry!),
-                              ),
-                            ),
-                        ],
-                      ),
-                      if (pending?.hasCountryUnknownRisk == true) ...[
-                        const SizedBox(height: 10),
-                        Text(
-                          strings.differentCountryWarning,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.error,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: pending == null
-                                  || challengeActionsBlocked
-                                  ? null
-                                  : () async {
-                                      final result =
-                                          await showModalBottomSheet<bool>(
-                                        context: context,
-                                        isScrollControlled: true,
-                                        useSafeArea: true,
-                                        backgroundColor: theme.cardColor,
-                                        builder: (_) => ChallengeDecisionSheet(
-                                          challenge: pending,
-                                          deviceId: widget.deviceId,
-                                        ),
-                                      );
-                                      if (result == true && mounted) {
-                                        await _refresh(resetHistory: true);
-                                      }
-                                    },
-                              icon: const Icon(Icons.verified_user_rounded),
-                              label: Text(strings.reviewRequest),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: widget.onOpenLinking,
-                              icon: const Icon(Icons.qr_code_scanner_rounded),
-                              label: Text(strings.linkWebsite),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(strings.recentActivity, style: theme.textTheme.titleLarge),
-              const SizedBox(height: 12),
-              if (_loading)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(40),
-                    child: CircularProgressIndicator(),
-                  ),
-                )
-              else ...[
-                if (_error != null)
-                  Card(
-                    color: theme.colorScheme.errorContainer.withValues(alpha: 0.35),
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Text(
-                        _history.isEmpty
-                            ? strings.activityRefreshFailed
-                            : strings.activityRefreshStale,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.error,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                if (_history.isEmpty && _error == null)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Text(strings.noActivity),
-                    ),
-                  )
-                else
-                  ..._history.map(
-                    (item) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _ActivityCard(item: item),
-                    ),
-                  ),
-              ],
-              if (_hasMore)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: OutlinedButton(
-                    onPressed: _loadingMore ? null : _loadMore,
-                    child: Text(_loadingMore ? "..." : strings.loadMore),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  String _statusLabel(Strings strings, String status) {
-    switch (status) {
-      case "approved":
-        return strings.statusApproved;
-      case "denied":
-        return strings.statusDenied;
-      case "pending":
-        return strings.statusPending;
-      case "expired":
-        return strings.statusExpired;
-      default:
-        return status;
-    }
-  }
-}
-
-class _ActivityCard extends StatelessWidget {
-  const _ActivityCard({required this.item});
-
-  final ChallengeActivity item;
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = context.watch<AppController>().strings;
-    final theme = Theme.of(context);
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    item.integratorName ?? item.integratorId ?? "Unknown integrator",
-                    style: theme.textTheme.titleLarge?.copyWith(fontSize: 17),
-                  ),
-                ),
-                Chip(label: Text(_statusLabel(strings, item.status))),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(formatTimestamp(item.createdAt)),
-            if (item.originCountry != null) ...[
-              const SizedBox(height: 4),
-              Text(strings.originCountry(item.originCountry!)),
-            ],
-            if (item.hasCountryUnknownRisk) ...[
-              const SizedBox(height: 8),
-              Text(
-                strings.differentCountryWarning,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.error,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _statusLabel(Strings strings, String status) {
-    switch (status) {
-      case "approved":
-        return strings.statusApproved;
-      case "denied":
-        return strings.statusDenied;
-      case "pending":
-        return strings.statusPending;
-      case "expired":
-        return strings.statusExpired;
-      default:
-        return status;
-    }
-  }
-}
-
-class ChallengeDecisionSheet extends StatefulWidget {
-  const ChallengeDecisionSheet({
-    super.key,
-    required this.challenge,
-    required this.deviceId,
-  });
-
-  final ChallengeActivity challenge;
-  final String deviceId;
-
-  @override
-  State<ChallengeDecisionSheet> createState() => _ChallengeDecisionSheetState();
-}
-
-class _ChallengeDecisionSheetState extends State<ChallengeDecisionSheet> {
-  bool _submitting = false;
-  String? _error;
-
-  Future<void> _submit(String decision) async {
-    final strings = context.read<AppController>().strings;
-    if (context.read<AppController>().challengeActionsBlocked) {
-      setState(() {
-        _error = strings.recoveryKeyRequiredToContinue;
-      });
-      return;
-    }
-    final biometricService = context.read<BiometricService>();
-    final authService = context.read<AuthService>();
-    final backendApi = context.read<BackendApi>();
-
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
-
-    try {
-      try {
-        await biometricService.authenticateOrThrow(strings.biometricReason);
-      } on BiometricAuthException catch (error) {
-        if (error.failure == BiometricAuthFailure.unavailable) {
-          throw Exception(
-            strings.biometricUnavailableHelp,
-          );
-        }
-        throw Exception(strings.biometricFailed);
-      }
-
-      final token = await authService.idToken();
-      await backendApi.submitDecision(
-            token: token,
-            challengeId: widget.challenge.challengeId,
-            deviceId: widget.deviceId,
-            decision: decision,
-          );
-
-      if (!mounted) {
-        return;
-      }
-      Navigator.of(context).pop(true);
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      final strings = context.read<AppController>().strings;
-      setState(() {
-        _error = mapUserError(error, strings);
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _submitting = false;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = context.watch<AppController>().strings;
-    final theme = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            strings.challengeFrom(
-              widget.challenge.integratorName ??
-                  widget.challenge.integratorId ??
-                  "Unknown integrator",
-            ),
-            style: theme.textTheme.headlineMedium?.copyWith(fontSize: 26),
-          ),
-          const SizedBox(height: 12),
-          if (widget.challenge.originCountry != null)
-            Text(strings.originCountry(widget.challenge.originCountry!)),
-          if (widget.challenge.hasCountryUnknownRisk) ...[
-            const SizedBox(height: 6),
-            Text(
-              strings.differentCountryWarning,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.error,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-          const SizedBox(height: 18),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(_error!),
-            ),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: _submitting ? null : () => _submit("deny"),
-                  child: Text(strings.deny),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: _submitting ? null : () => _submit("approve"),
-                  child: Text(_submitting ? "..." : strings.approve),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-        ],
-      ),
-    );
-  }
-}
-
-
-
